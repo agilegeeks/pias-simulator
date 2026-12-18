@@ -15,7 +15,7 @@ func TestManifestVerifyAndByteFlip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Artifacts) != 16 {
+	if len(m.Artifacts) != 30 {
 		t.Fatalf("%d artefacte", len(m.Artifacts))
 	}
 	if err := m.Verify(filepath.Join(dir(), "sources")); err != nil {
@@ -57,8 +57,36 @@ func TestRegistryCompilesAndRoutes(t *testing.T) {
 			t.Errorf("%+v: %v", k, err)
 		}
 	}
-	if _, err := reg.Schema(Key{Service: "SiuiWS", Operation: "sendReport", ReportType: "CLIN", Direction: "request"}); err == nil {
-		t.Error("ruta CLIN nu trebuie sa existe in MVP")
+	// M5: CLIN and RECA have their own routes; REC is the getCatalogues partner code only.
+	for _, k := range []Key{
+		{Service: "SiuiWS", Operation: "sendReport", ReportType: "CLIN", Direction: "request"},
+		{Service: "SiuiWS", Operation: "sendReport", ReportType: "RECA", Direction: "request"},
+		{Service: "SiuiWS", Operation: "getCatalogues", ReportType: "REC", Direction: "response"},
+		{Service: "SiuiWS", Operation: "getProviderInfo", ReportType: "RECA", Direction: "response"},
+		{Service: "SiuiValidateWS", Operation: "validateReport", ReportType: "CLIN", RequestType: "RQ_CLIN_SRV", Direction: "response"},
+		{Service: "SiuiValidateWS", Operation: "validateReport", ReportType: "RECA", RequestType: "RQ_RECA_SRV", Direction: "request"},
+	} {
+		if _, err := reg.Schema(k); err != nil {
+			t.Errorf("%+v: %v", k, err)
+		}
+	}
+	for _, k := range []Key{
+		{Service: "SiuiWS", Operation: "getCatalogues", ReportType: "RECA", Direction: "response"}, // REC is not RECA
+		{Service: "SiuiWS", Operation: "getProviderInfo", ReportType: "REC", Direction: "response"},
+		{Service: "SiuiWS", Operation: "sendReport", ReportType: "REC", Direction: "request"},
+		{Service: "SiuiWS", Operation: "sendReport", ReportType: "PARA", Direction: "request"},
+		{Service: "SiuiValidateWS", Operation: "validateReport", ReportType: "CLIN", RequestType: "RQ_RECA_SRV", Direction: "request"},
+		{Service: "SiuiValidateWS", Operation: "validateReport", ReportType: "MF", RequestType: "RQ_CLIN_SRV", Direction: "request"},
+	} {
+		if _, err := reg.Schema(k); err == nil {
+			t.Errorf("ruta %+v nu trebuie sa existe (REC si RECA nu sunt sinonime)", k)
+		}
+	}
+	// the six routes of the same name share no compiled schema: distinct files per profile
+	a, _ := reg.Schema(Key{Service: "SiuiWS", Operation: "sendReport", ReportType: "CLIN", Direction: "request"})
+	b, _ := reg.Schema(Key{Service: "SiuiWS", Operation: "sendReport", ReportType: "RECA", Direction: "request"})
+	if a == b || a.Name == b.Name {
+		t.Errorf("CLIN si RECA trebuie sa foloseasca scheme diferite: %s / %s", a.Name, b.Name)
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/contracts"
 	"github.com/agilegeeks/pias-simulator/internal/faults"
+	"github.com/agilegeeks/pias-simulator/internal/profile"
 	"github.com/agilegeeks/pias-simulator/internal/refdata"
 	"github.com/agilegeeks/pias-simulator/internal/reports"
 	"github.com/agilegeeks/pias-simulator/internal/siui"
@@ -161,14 +162,18 @@ func (g *Gateway) quotaOK(ctx context.Context, tx pgx.Tx, gen int64) (bool, erro
 // ---------------------------------------------------------------- MF03
 
 func (g *Gateway) opCatalogues(c *callCtx) (soap.Result, *soap.Fault) {
-	if c.params["partnerCategory"] != "MF" {
-		return soap.Result{}, rfault(reports.CodeUnsupported, "SIM_UNSUPPORTED_PARTNER_CATEGORY", "partnerCategory nesuportat in aceasta livrare (doar MF)")
+	pf := profile.ByCataloguePartner(c.params["partnerCategory"])
+	if pf == nil {
+		return soap.Result{}, rfault(reports.CodeUnsupported, "SIM_UNSUPPORTED_PARTNER_CATEGORY", profile.Hint("getCatalogues", c.params["partnerCategory"]))
+	}
+	if f := g.requireCategory(c, pf); f != nil {
+		return soap.Result{}, f
 	}
 	start, f := g.parseDT(c.params["start"])
 	if f != nil {
 		return soap.Result{}, f
 	}
-	meta, err := siui.LatestPublished(c.ctx, g.St.Pool, c.sess.GenID, "MF", c.simNow)
+	meta, err := siui.LatestPublished(c.ctx, g.St.Pool, c.sess.GenID, pf.CatalogueStore, c.simNow)
 	if err != nil {
 		return soap.Result{}, internalFault(c, err)
 	}
@@ -192,11 +197,11 @@ func (g *Gateway) opCatalogues(c *callCtx) (soap.Result, *soap.Fault) {
 				fault = rfault(reports.CodeQuota, "SIM_QUOTA_EXCEEDED", "cota de stocare a instantei a fost depasita")
 				return nil
 			}
-			xmlDoc, err := siui.NomenclaturesXML(c.ctx, tx, c.sess.GenID, meta, g.Cfg.Location)
+			xmlDoc, err := siui.NomenclaturesFor(c.ctx, tx, pf, c.sess.GenID, meta, g.Cfg.Location)
 			if err != nil {
 				return err
 			}
-			schema, err := g.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getCatalogues", ReportType: "MF", Direction: "response"})
+			schema, err := g.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getCatalogues", ReportType: pf.CataloguePartner, Direction: "response"})
 			if err != nil {
 				return err
 			}
@@ -204,7 +209,7 @@ func (g *Gateway) opCatalogues(c *callCtx) (soap.Result, *soap.Fault) {
 				c.rec.schema = schema.Name
 				return fmt.Errorf("catalog propriu invalid: %w", err)
 			}
-			zipBytes, err := reports.BuildZip(fmt.Sprintf("NomenclaturesMF_%s.xml", meta.IssueDate.In(g.Cfg.Location).Format("20060102")), xmlDoc)
+			zipBytes, err := reports.BuildZip(fmt.Sprintf("%s_%s.xml", pf.NomenclatureMember, meta.IssueDate.In(g.Cfg.Location).Format("20060102")), xmlDoc)
 			if err != nil {
 				return err
 			}
@@ -232,6 +237,22 @@ func (g *Gateway) opCatalogues(c *callCtx) (soap.Result, *soap.Fault) {
 	return soap.Result{Strs: []string{url, strconv.Itoa(size)}}, nil
 }
 
+// requireCategory refuses a profile for a provider that holds no contract of its category
+// (access is per profile: an MF contract gives no right on CLIN or RECA).
+func (g *Gateway) requireCategory(c *callCtx, pf *profile.Profile) *soap.Fault {
+	var n int
+	if err := g.St.Pool.QueryRow(c.ctx, `SELECT count(*) FROM contracts WHERE generation_id=$1 AND provider_id=$2 AND category=$3`, c.sess.GenID, c.sess.ProviderID, pf.ContractCategory).Scan(&n); err != nil {
+		return internalFault(c, err)
+	}
+	if n == 0 {
+		_ = g.auditDenied(c, "category")
+		f := rfault(reports.CodeNoContract, "SIM_NO_CONTRACT_FOR_CATEGORY", "furnizorul nu are contract "+pf.ContractCategory+": fara drepturi pe acest profil")
+		f.Class = "access"
+		return f
+	}
+	return nil
+}
+
 func rfault(code int, local, msg string) *soap.Fault {
 	return &soap.Fault{HTTP: 500, Code: "Client", Message: msg, Local: local, Class: "soap_client", Raportari: &soap.Raportari{ErrorCode: code, Message: local + ": " + msg}}
 }
@@ -246,8 +267,15 @@ func (g *Gateway) mapTxErr(c *callCtx, err error) *soap.Fault {
 // ---------------------------------------------------------------- MF04 / MF05
 
 func (g *Gateway) opProviderInfo(c *callCtx) (soap.Result, *soap.Fault) {
-	if c.params["partnerCategory"] != "MF" {
-		return soap.Result{}, rfault(reports.CodeUnsupported, "SIM_UNSUPPORTED_PARTNER_CATEGORY", "partnerCategory nesuportat in aceasta livrare (doar MF)")
+	pf := profile.ByProviderPartner(c.params["partnerCategory"])
+	if pf == nil {
+		return soap.Result{}, rfault(reports.CodeUnsupported, "SIM_UNSUPPORTED_PARTNER_CATEGORY", profile.Hint("getProviderInfo", c.params["partnerCategory"]))
+	}
+	if pf.Code != "MF" && c.op.Name == "getProviderInfoForPhysician" {
+		return soap.Result{}, rfault(reports.CodeUnsupported, "SIM_UNSUPPORTED_PARTNER_CATEGORY", "getProviderInfoForPhysician este livrata doar pentru MF")
+	}
+	if f := g.requireCategory(c, pf); f != nil {
+		return soap.Result{}, f
 	}
 	start, f := g.parseDT(c.params["start"])
 	if f != nil {
@@ -269,7 +297,13 @@ func (g *Gateway) opProviderInfo(c *callCtx) (soap.Result, *soap.Fault) {
 	if err != nil {
 		return soap.Result{}, internalFault(c, err)
 	}
-	snap, err := refdata.Load(c.ctx, g.St.Pool, c.sess.GenID, ver, 0)
+	catID := 0
+	if pf.Code == "RECA" { // the personalization lists the contracted services with their tariffs
+		if meta, err := siui.LatestPublished(c.ctx, g.St.Pool, c.sess.GenID, pf.CatalogueStore, c.simNow); err == nil && meta != nil {
+			catID = meta.ID
+		}
+	}
+	snap, err := refdata.Load(c.ctx, g.St.Pool, c.sess.GenID, ver, catID)
 	if err != nil {
 		return soap.Result{}, internalFault(c, err)
 	}
@@ -290,8 +324,13 @@ func (g *Gateway) opProviderInfo(c *callCtx) (soap.Result, *soap.Fault) {
 		}
 	}
 	s, e := g.St.CivilDate(start), g.St.CivilDate(stop)
-	xmlDoc := siui.PersonalizedXML(snap, c.sess.ProviderID, s, e, stencil, c.simNow, g.Cfg.Location)
-	schema, err := g.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: c.op.Name, ReportType: "MF", Direction: "response"})
+	var xmlDoc []byte
+	if pf.Code == "MF" {
+		xmlDoc = siui.PersonalizedXML(snap, c.sess.ProviderID, s, e, stencil, c.simNow, g.Cfg.Location)
+	} else {
+		xmlDoc = siui.PersonalizedFor(pf, snap, c.sess.ProviderID, s, e, c.simNow, g.Cfg.Location)
+	}
+	schema, err := g.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: c.op.Name, ReportType: pf.ProviderPartner, Direction: "response"})
 	if err != nil {
 		return soap.Result{}, internalFault(c, err)
 	}
@@ -300,7 +339,7 @@ func (g *Gateway) opProviderInfo(c *callCtx) (soap.Result, *soap.Fault) {
 		f.Schema = schema.Name
 		return soap.Result{}, f
 	}
-	zipBytes, err := reports.BuildZip(fmt.Sprintf("PersonalizedFileMF_%s.xml", c.sess.UIC), xmlDoc)
+	zipBytes, err := reports.BuildZip(fmt.Sprintf("%s_%s.xml", pf.PersonalizedMember, c.sess.UIC), xmlDoc)
 	if err != nil {
 		return soap.Result{}, internalFault(c, err)
 	}
@@ -378,7 +417,9 @@ func (g *Gateway) opSendReport(c *callCtx) (soap.Result, *soap.Fault) {
 	if fault != nil {
 		return soap.Result{}, fault
 	}
-	c.rec.schema = "ImportPhysicianReport.xsd"
+	if pf := profile.ByReportType(prep.ReportType); pf != nil {
+		c.rec.schema = pf.ImportSchema
+	}
 	// Fault phase before_commit (rollback + transport abort) is evaluated inside the tx.
 	beforeCommit := func() error {
 		if ap := c.applyFault(faults.PhaseBeforeCommit, prep.FileName); ap != nil && ap.Effect.Type == "rollback_abort" {
@@ -430,8 +471,9 @@ func (g *Gateway) opReportFeedback(c *callCtx) (soap.Result, *soap.Fault) {
 	var artID uuid.UUID
 	var size int
 	var found bool
-	err := g.St.Pool.QueryRow(c.ctx, `SELECT a.id, a.size_bytes FROM reports r JOIN report_outcomes o ON o.report_id=r.id JOIN artifacts a ON a.id=o.artifact_id
-		WHERE r.generation_id=$1 AND r.provider_id=$2 AND r.file_name=$3`, c.sess.GenID, c.sess.ProviderID, name).Scan(&artID, &size)
+	var reportType string
+	err := g.St.Pool.QueryRow(c.ctx, `SELECT a.id, a.size_bytes, r.report_type FROM reports r JOIN report_outcomes o ON o.report_id=r.id JOIN artifacts a ON a.id=o.artifact_id
+		WHERE r.generation_id=$1 AND r.provider_id=$2 AND r.file_name=$3`, c.sess.GenID, c.sess.ProviderID, name).Scan(&artID, &size, &reportType)
 	if err == nil {
 		found = true
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -454,6 +496,9 @@ func (g *Gateway) opReportFeedback(c *callCtx) (soap.Result, *soap.Fault) {
 		return soap.Result{}, g.mapTxErr(c, err)
 	}
 	c.rec.schema = "FeedbackPhysicianReport.xsd"
+	if pf := profile.ByReportType(reportType); pf != nil {
+		c.rec.schema = pf.FeedbackSchema
+	}
 	return soap.Result{Strs: []string{url, strconv.Itoa(size)}}, nil
 }
 
@@ -512,7 +557,9 @@ func (g *Gateway) handleDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == "catalogue" && catVer != nil {
-		latest, err := siui.LatestPublished(r.Context(), g.St.Pool, gen.ID, "MF", simNow)
+		category := "MF"
+		_ = g.St.Pool.QueryRow(r.Context(), `SELECT category FROM catalogue_versions WHERE generation_id=$1 AND id=$2`, gen.ID, *catVer).Scan(&category)
+		latest, err := siui.LatestPublished(r.Context(), g.St.Pool, gen.ID, category, simNow)
 		if err == nil && latest != nil && latest.ID != *catVer {
 			rec.status, rec.outcome, rec.errorClass = 410, "http_error", "superseded"
 			textError(w, trace, 410, "editia a fost inlocuita; linkul nu mai este valid")

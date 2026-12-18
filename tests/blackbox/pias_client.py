@@ -58,6 +58,19 @@ XSD_FILES = {
     "PrimaryCareEnlistedValidateRequest": "validare/PrimaryCareEnlistedValidateRequest.xsd",
     "PrimaryCareEnlistedValidateResponse": "validare/PrimaryCareEnlistedValidateResponse.xsd",
     "PrimaryCareServicesValidateRequest": "validare/PrimaryCareServicesValidateRequest.xsd",
+    # M5: CLIN (annex 007) and RECA (annex 011) have their own schemas
+    "NomenclatoareClinic": "raportare/NomenclatoareClinic.xsd",
+    "NomenclatoareRecuperare": "raportare/NomenclatoareRecuperare.xsd",
+    "PersonalizedFileClinic": "raportare/PersonalizedFileClinic.xsd",
+    "PersonalizedFileRecoveryAmb": "raportare/PersonalizedFileRecoveryAmb.xsd",
+    "ImportClinicReport": "raportare/ImportClinicReport.xsd",
+    "ImportRecoveryAmbReport": "raportare/ImportRecoveryAmbReport.xsd",
+    "Feedback_Clinic": "raportare/Feedback_Clinic.xsd",
+    "Feedback_RECA_RECS": "raportare/Feedback_RECA_RECS.xsd",
+    "ClinicSpecialityServicesValidateRequest": "validare/ClinicSpecialityServicesValidateRequest.xsd",
+    "ClinicSpecialityServicesValidateResponse": "validare/ClinicSpecialityServicesValidateResponse.xsd",
+    "RecoveryAmbulatoryServicesValidateRequest": "validare/RecoveryAmbulatoryServicesValidateRequest.xsd",
+    "RecoveryAmbulatoryServicesValidateResponse": "validare/RecoveryAmbulatoryServicesValidateResponse.xsd",
     "PrimaryCareServicesValidateResponse": "validare/PrimaryCareServicesValidateResponse.xsd",
 }
 

@@ -58,7 +58,7 @@ Sesiunea expira la 15 minute **simulate**; celelalte moduri de a obtine WSDL: `G
 
 Ceasul este **inghetat** implicit (`2026-12-18T10:00:00+02:00`, `Europe/Bucharest`) si avanseaza numai prin
 `POST /api/v1/clock/advance` (`piasctl clock advance N`). `PIAS_CLOCK_MODE=realtime` este optional. Scenarii: `mf-baseline`,
-`mf-physician-ended`, `mf-empty-list`. Resetarea construieste o generatie noua si o activeaza atomic: sesiunile, linkurile,
+`mf-physician-ended`, `mf-empty-list`, `clin-reca-baseline` (M5: SIM-A are contracte MF, CLIN `C101` si RECA `C201`; SIM-B doar MF — profil fara drepturi pentru CLIN/RECA). Resetarea construieste o generatie noua si o activeaza atomic: sesiunile, linkurile,
 defectele armate si joburile vechi devin invalide. `seed` si repornirea **nu** reseteaza datele existente.
 
 ## Worker, reincercari, recuperare

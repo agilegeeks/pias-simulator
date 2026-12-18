@@ -3,6 +3,7 @@ package contracts
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -52,6 +53,17 @@ func deliveredEntries(tested map[string]bool) []delivered {
 		{"SiuiValidateWS", "validateReport", "RQ_MF_SERVICES", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (PrimaryCareServices*.xsd)", st("MF07-SRV"), "Numai service general; immunization/pregnancy refuzate explicit", []string{"T11", "T24"}, []string{"D05", "D07"}},
 		{"SiuiWS", "sendReport", "MF/CMS+ZIP+Base64", "wsdl/SiuiWS.wsdl", "SCHEMA+DOCUMENTED (ImportPhysicianReport.xsd, S1 cap. 5.5)", st("MF08"), "Un membru .xml cu CMS atasat (D04); cod int local 1/0 (D01)", []string{"T13", "T14", "T15", "T16", "T17", "T20"}, []string{"D01", "D04"}},
 		{"SiuiWS", "getReportFeedback", "MF/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (FeedbackPhysicianReport.xsd)", st("MF09"), "D02 pentru necunoscut/in lucru; state boolean (D05)", []string{"T10", "T14", "T17"}, []string{"D02", "D05"}},
+		// M5: distinct profiles. REC (getCatalogues) and RECA (the rest) are different codes.
+		{"SiuiWS", "getCatalogues", "CLIN/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (NomenclatoareClinic.xsd, anexa 007)", st("CLIN03"), "Subset: specialitati, grupuri, servicii, pachete; nomenclator sintetic", []string{"T27"}, []string{"D02"}},
+		{"SiuiWS", "getCatalogues", "REC/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (NomenclatoareRecuperare.xsd, anexa 011)", st("RECA03"), "partnerCategory=REC (nu RECA); subset: servicii cu tarif sintetic si specialitati", []string{"T27"}, []string{"D02", "D10"}},
+		{"SiuiWS", "getProviderInfo", "CLIN/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (PersonalizedFileClinic.xsd)", st("CLIN04"), "Contracte CLIN, medici si specialitati; fara lista de inscrisi; acces doar cu contract CLIN", []string{"T27"}, []string{"D06"}},
+		{"SiuiWS", "getProviderInfo", "RECA/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (PersonalizedFileRecoveryAmb.xsd)", st("RECA04"), "partnerCategory=RECA (nu REC); contracte RECA, medici, servicii contractate cu tarif", []string{"T27"}, []string{"D06", "D10"}},
+		{"SiuiValidateWS", "validateReport", "RQ_CLIN_SRV", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (ClinicSpecialityServicesValidate*.xsd)", st("CLIN07"), "Numai clinicService; foreignPerson, card, semnatura si trimiteri refuzate explicit", []string{"T27"}, []string{"D05", "D07"}},
+		{"SiuiValidateWS", "validateReport", "RQ_RECA_SRV", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (RecoveryAmbulatoryServicesValidate*.xsd)", st("RECA07"), "Numai recoveryAmbService/services/service/dailyCure (personType=ASIGURAT); details refuzat explicit", []string{"T27"}, []string{"D05", "D07", "D10"}},
+		{"SiuiWS", "sendReport", "CLIN/CMS+ZIP+Base64", "wsdl/SiuiWS.wsdl", "SCHEMA (ImportClinicReport.xsd, anexa 007)", st("CLIN08"), "Numai clinicServices; AppID numeric (D09); prefix CLIN_{UIC}_{data}_{HHMM}.xml", []string{"T27"}, []string{"D01", "D04", "D09"}},
+		{"SiuiWS", "sendReport", "RECA/CMS+ZIP+Base64", "wsdl/SiuiWS.wsdl", "SCHEMA (ImportRecoveryAmbReport.xsd, anexa 011)", st("RECA08"), "Numai recoveryAmbServices; reteta, nota medicala si boli cronice refuzate explicit; prefix RECA_", []string{"T27"}, []string{"D01", "D04", "D10"}},
+		{"SiuiWS", "getReportFeedback", "CLIN/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (Feedback_Clinic.xsd)", st("CLIN09"), "Feedback_Clinic.xsd: errors obligatoriu, AppID zecimal (D09)", []string{"T27"}, []string{"D02", "D09"}},
+		{"SiuiWS", "getReportFeedback", "RECA/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (Feedback_RECA_RECS.xsd)", st("RECA09"), "state este sir de caractere in schema (true/false); dailyCure fara AppID, corelat dupa ordine", []string{"T27"}, []string{"D02", "D10"}},
 	}
 }
 
@@ -63,8 +75,12 @@ func BuildMatrix(w *WSDL, revision string, tested map[string]bool) []Entry {
 	for _, d := range deliveredEntries(tested) {
 		have[d.svc+"/"+d.op] = true
 		prof := "local-v1,schema-strict"
+		ms := "M0-M3"
+		if strings.Contains(d.variant, "CLIN") || strings.Contains(d.variant, "REC") {
+			ms = "M5"
+		}
 		out = append(out, Entry{Service: d.svc, Operation: d.op, Variant: d.variant, SourcePath: d.wsdl, SourceRevision: revision, Evidence: d.evidence,
-			Status: d.status, Profile: prof, Tests: d.tests, Limitations: d.limits, Gaps: d.gaps, Milestone: "M0-M3"})
+			Status: d.status, Profile: prof, Tests: d.tests, Limitations: d.limits, Gaps: d.gaps, Milestone: ms})
 	}
 	for _, s := range Services {
 		ops := append([]string(nil), w.Ops[s]...)

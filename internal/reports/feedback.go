@@ -33,6 +33,16 @@ type Feedback struct {
 // document (FeedbackPhysicianReport.xsd). state attributes are booleans per the schema;
 // the aggregate result lives only in the admin view.
 func Evaluate(set *rules.Set, snapshot ReportSnapshot, providerID, uic string, ref *refdata.Snapshot) *Feedback {
+	switch snapshot.Profile {
+	case "CLIN":
+		return evaluateClin(set, snapshot, providerID, uic, ref)
+	case "RECA":
+		return evaluateReca(set, snapshot, providerID, uic, ref)
+	}
+	return evaluateMF(set, snapshot, providerID, uic, ref)
+}
+
+func evaluateMF(set *rules.Set, snapshot ReportSnapshot, providerID, uic string, ref *refdata.Snapshot) *Feedback {
 	rq := &rules.Request{Scope: "MF_PERIODIC", ProviderID: providerID, UIC: uic, ContractNo: snapshot.ContractNo,
 		ReportDate: snapshot.RapDate, PeriodFrom: snapshot.StartFrom, PeriodTo: snapshot.EndTo}
 	type loc struct {
@@ -160,8 +170,8 @@ func Evaluate(set *rules.Set, snapshot ReportSnapshot, providerID, uic string, r
 }
 
 // FeedbackSchema returns the schema used to verify the generated document.
-func FeedbackSchema(reg *contracts.Registry) (interface{ Validate([]byte) error }, error) {
-	return reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getReportFeedback", ReportType: "MF", Direction: "response"})
+func FeedbackSchema(reg *contracts.Registry, reportType string) (interface{ Validate([]byte) error }, error) {
+	return reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getReportFeedback", ReportType: reportType, Direction: "response"})
 }
 
 func feedbackName(fileName string) string {

@@ -234,7 +234,11 @@ func (w *Worker) generate(ctx context.Context, r *reserved) (*Feedback, *refdata
 		return nil, nil, err
 	}
 	fb := Evaluate(set, r.Snapshot, r.Provider, r.UIC, ref)
-	schema, err := w.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getReportFeedback", ReportType: "MF", Direction: "response"})
+	rt := r.Snapshot.Profile
+	if rt == "" {
+		rt = "MF"
+	}
+	schema, err := w.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "getReportFeedback", ReportType: rt, Direction: "response"})
 	if err != nil {
 		return nil, nil, err
 	}

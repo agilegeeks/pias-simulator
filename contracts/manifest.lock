@@ -140,6 +140,126 @@
       "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20006%20-%20Descriere_Structura_MediciFamilie.pdf",
       "kind": "pdf",
       "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/NomenclatoareClinic.xsd",
+      "sha256": "f58cd2dad3266370239e59a7dd3e78de1096e921c99fa8bbb61bf42bd47f5710",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/NomenclatoareClinic.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/NomenclatoareRecuperare.xsd",
+      "sha256": "fe099da8e06718b0f2cc76ea45de9d66bb2c9da655a0cd514d090ba8e3060bed",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/NomenclatoareRecuperare.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/PersonalizedFileClinic.xsd",
+      "sha256": "7578fcf5ed36c9bb2a75e94e846d624a8f4b1eca24437a6cbe605daae8f59baf",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/PersonalizedFileClinic.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/PersonalizedFileRecoveryAmb.xsd",
+      "sha256": "79dcfa76a730344bf61974094ac2f45dbea313c6ae2df59502552e0491d9ff3e",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/PersonalizedFileRecoveryAmb.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/ImportClinicReport.xsd",
+      "sha256": "48ca17a5450f32d64dec5d4382c63d573e1cc0d6b495e41cd88b838f7f0ce291",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/ImportClinicReport.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/ImportRecoveryAmbReport.xsd",
+      "sha256": "2231fe0173613c2ec0459c4ad86b3f3282c593045c97c860de291798464864af",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/ImportRecoveryAmbReport.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/Feedback_Clinic.xsd",
+      "sha256": "397a87b5e9068be0320f29d8164c9844fb18064975dbcc6a51c685b792f291c2",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/Feedback_Clinic.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/Feedback_RECA_RECS.xsd",
+      "sha256": "dfb400a38c828425d5d9b210aad8ccce50e61f54667e6e7e15716af2e19788e0",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/Feedback_RECA_RECS.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/validare/ClinicSpecialityServicesValidateRequest.xsd",
+      "sha256": "716a6d56e1a84f7e1deb6158da003b25c90c27df62649b35ebf8f0ab9c368891",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/ClinicSpecialityServicesValidateRequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/ClinicSpecialityServicesValidateResponse.xsd",
+      "sha256": "cbe6f629bfe6408a514618c1f6808e0d22e481d4855c6fe79dcf8e0d5f45bf96",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/ClinicSpecialityServicesValidateResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/RecoveryAmbulatoryServicesValidateRequest.xsd",
+      "sha256": "931ec542fccb78054e499dbcaec62a2d919feeda1936b617e9c174160b2286fa",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/RecoveryAmbulatoryServicesValidateRequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/RecoveryAmbulatoryServicesValidateResponse.xsd",
+      "sha256": "81cabba3f07cf725e2af682fd3165f22f4e3a4b5a79faa4c1ce0b36407bc7c48",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/RecoveryAmbulatoryServicesValidateResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "pdf/Specificatie Interfatare PIAS - Anexa 007 - Descriere_Structura_Clinice.pdf",
+      "sha256": "b0e0a2d90e63bc4c29ef9f89de2818449c45a6e96031d7620ad2dc78d57cf2e1",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20007%20-%20Descriere_Structura_Clinice.pdf",
+      "kind": "pdf",
+      "dependencies": []
+    },
+    {
+      "path": "pdf/Specificatie Interfatare PIAS - Anexa 011 - Descriere_Structura_RecuperareAmbulatorii.pdf",
+      "sha256": "3473be1bdc4d8b5a29110c48666c7a076bd906fe4864682d9f00cd47cdbd7576",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20011%20-%20Descriere_Structura_RecuperareAmbulatorii.pdf",
+      "kind": "pdf",
+      "dependencies": []
     }
   ]
 }

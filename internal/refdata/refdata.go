@@ -84,8 +84,15 @@ type PackRange struct {
 
 type ServiceVersion struct {
 	Code, Name, Description string
+	Tariff                  string // synthetic tariff, RECA catalogue only
 	Range                   DateRange
 	Packs                   []PackRange
+}
+
+// PhysicianSpeciality links a physician to a speciality on a contract for a period (M5).
+type PhysicianSpeciality struct {
+	Contract, Stencil, Code string
+	Range                   DateRange
 }
 
 type Snapshot struct {
@@ -99,6 +106,10 @@ type Snapshot struct {
 	Persons          map[string]*Person
 	byPID, byCID     map[string]*Person
 	Services         map[string][]ServiceVersion
+	// M5 (CLIN/RECA): speciality model of the clinic profile.
+	PhysSpecialities []PhysicianSpeciality
+	ServiceGroup     map[string]string   // service code -> group
+	GroupSpecialties map[string][]string // group -> allowed speciality codes
 }
 
 // Load builds a snapshot. dataVersion bounds the versioned person tables; catalogueVersion
@@ -108,7 +119,8 @@ func Load(ctx context.Context, q interface {
 }, gen int64, dataVersion, catalogueVersion int) (*Snapshot, error) {
 	s := &Snapshot{Gen: gen, DataVersion: dataVersion, CatalogueVersion: catalogueVersion,
 		Providers: map[string]*Provider{}, Contracts: map[string]*Contract{}, Physicians: map[string]*Physician{},
-		Persons: map[string]*Person{}, byPID: map[string]*Person{}, byCID: map[string]*Person{}, Services: map[string][]ServiceVersion{}}
+		Persons: map[string]*Person{}, byPID: map[string]*Person{}, byCID: map[string]*Person{}, Services: map[string][]ServiceVersion{},
+		ServiceGroup: map[string]string{}, GroupSpecialties: map[string][]string{}}
 
 	const dr = `COALESCE(lower(%[1]s)::text,''), COALESCE(upper(%[1]s)::text,'')`
 	rows, err := q.Query(ctx, `SELECT id, uic, name, insurance_house FROM providers WHERE generation_id=$1 ORDER BY id`, gen)
@@ -160,6 +172,19 @@ func Load(ctx context.Context, q interface {
 			return nil, err
 		}
 		s.ContractPhys = append(s.ContractPhys, c)
+	}
+	rows.Close()
+
+	rows, err = q.Query(ctx, fmt.Sprintf(`SELECT contract_id, stencil, speciality_code, `+dr+` FROM physician_specialities WHERE generation_id=$1 ORDER BY id`, "valid_during"), gen)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var x PhysicianSpeciality
+		if err := rows.Scan(&x.Contract, &x.Stencil, &x.Code, &x.Range.From, &x.Range.ToExcl); err != nil {
+			return nil, err
+		}
+		s.PhysSpecialities = append(s.PhysSpecialities, x)
 	}
 	rows.Close()
 
@@ -232,13 +257,13 @@ func Load(ctx context.Context, q interface {
 	rows.Close()
 
 	if catalogueVersion > 0 {
-		rows, err = q.Query(ctx, fmt.Sprintf(`SELECT code, name, COALESCE(description,''), `+dr+` FROM catalogue_items WHERE generation_id=$1 AND version_id=$2 AND item_type='service' ORDER BY code, lower(period)`, "period"), gen, catalogueVersion)
+		rows, err = q.Query(ctx, fmt.Sprintf(`SELECT code, name, COALESCE(description,''), COALESCE(attrs->>'tariff',''), `+dr+` FROM catalogue_items WHERE generation_id=$1 AND version_id=$2 AND item_type='service' ORDER BY code, lower(period)`, "period"), gen, catalogueVersion)
 		if err != nil {
 			return nil, err
 		}
 		for rows.Next() {
 			var v ServiceVersion
-			if err := rows.Scan(&v.Code, &v.Name, &v.Description, &v.Range.From, &v.Range.ToExcl); err != nil {
+			if err := rows.Scan(&v.Code, &v.Name, &v.Description, &v.Tariff, &v.Range.From, &v.Range.ToExcl); err != nil {
 				return nil, err
 			}
 			s.Services[v.Code] = append(s.Services[v.Code], v)
@@ -271,6 +296,23 @@ func Load(ctx context.Context, q interface {
 			}
 			s.Services[code] = vs
 		}
+		rows, err = q.Query(ctx, `SELECT item_type, COALESCE(attrs->>'group',''), COALESCE(attrs->>'specialty',''), code FROM catalogue_items WHERE generation_id=$1 AND version_id=$2 AND item_type IN ('service','group_specialty') ORDER BY item_type, code`, gen, catalogueVersion)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var typ, group, spec, code string
+			if err := rows.Scan(&typ, &group, &spec, &code); err != nil {
+				return nil, err
+			}
+			switch {
+			case typ == "service" && group != "":
+				s.ServiceGroup[code] = group
+			case typ == "group_specialty" && group != "" && spec != "":
+				s.GroupSpecialties[group] = append(s.GroupSpecialties[group], spec)
+			}
+		}
+		rows.Close()
 	}
 	return s, nil
 }
@@ -388,6 +430,17 @@ func (s *Snapshot) LookupService(code, pack, date string) ServiceMatch {
 	return m
 }
 
+// SpecialitiesOf lists the speciality codes held by a physician on a contract at a date.
+func (s *Snapshot) SpecialitiesOf(contract, stencil, date string) []string {
+	var out []string
+	for _, x := range s.PhysSpecialities {
+		if x.Contract == contract && x.Stencil == stencil && x.Range.Contains(date) {
+			out = append(out, x.Code)
+		}
+	}
+	return out
+}
+
 // PhysiciansOf lists stencils linked to a contract, ordered.
 func (s *Snapshot) PhysiciansOf(contract string) []string {
 	seen := map[string]bool{}
@@ -405,7 +458,8 @@ func (s *Snapshot) PhysiciansOf(contract string) []string {
 // NewSnapshot builds an in-memory snapshot (used by unit tests of the rule engine).
 func NewSnapshot(persons []*Person, contracts map[string]*Contract, cps []ContractPhysician, services map[string][]ServiceVersion) *Snapshot {
 	s := &Snapshot{Providers: map[string]*Provider{}, Contracts: contracts, ContractPhys: cps, Physicians: map[string]*Physician{},
-		Persons: map[string]*Person{}, byPID: map[string]*Person{}, byCID: map[string]*Person{}, Services: services}
+		Persons: map[string]*Person{}, byPID: map[string]*Person{}, byCID: map[string]*Person{}, Services: services,
+		ServiceGroup: map[string]string{}, GroupSpecialties: map[string][]string{}}
 	if s.Contracts == nil {
 		s.Contracts = map[string]*Contract{}
 	}

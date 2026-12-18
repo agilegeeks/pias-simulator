@@ -162,6 +162,157 @@ entries:
         - D05
       milestone: M0-M3
     - service: SiuiWS
+      operation: getCatalogues
+      variant: CLIN/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (NomenclatoareClinic.xsd, anexa 007)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: 'Subset: specialitati, grupuri, servicii, pachete; nomenclator sintetic'
+      gaps:
+        - D02
+      milestone: M5
+    - service: SiuiWS
+      operation: getCatalogues
+      variant: REC/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (NomenclatoareRecuperare.xsd, anexa 011)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: 'partnerCategory=REC (nu RECA); subset: servicii cu tarif sintetic si specialitati'
+      gaps:
+        - D02
+        - D10
+      milestone: M5
+    - service: SiuiWS
+      operation: getProviderInfo
+      variant: CLIN/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (PersonalizedFileClinic.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: Contracte CLIN, medici si specialitati; fara lista de inscrisi; acces doar cu contract CLIN
+      gaps:
+        - D06
+      milestone: M5
+    - service: SiuiWS
+      operation: getProviderInfo
+      variant: RECA/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (PersonalizedFileRecoveryAmb.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: partnerCategory=RECA (nu REC); contracte RECA, medici, servicii contractate cu tarif
+      gaps:
+        - D06
+        - D10
+      milestone: M5
+    - service: SiuiValidateWS
+      operation: validateReport
+      variant: RQ_CLIN_SRV
+      source_path: wsdl/SiuiValidateWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (ClinicSpecialityServicesValidate*.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: Numai clinicService; foreignPerson, card, semnatura si trimiteri refuzate explicit
+      gaps:
+        - D05
+        - D07
+      milestone: M5
+    - service: SiuiValidateWS
+      operation: validateReport
+      variant: RQ_RECA_SRV
+      source_path: wsdl/SiuiValidateWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (RecoveryAmbulatoryServicesValidate*.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: Numai recoveryAmbService/services/service/dailyCure (personType=ASIGURAT); details refuzat explicit
+      gaps:
+        - D05
+        - D07
+        - D10
+      milestone: M5
+    - service: SiuiWS
+      operation: sendReport
+      variant: CLIN/CMS+ZIP+Base64
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (ImportClinicReport.xsd, anexa 007)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: Numai clinicServices; AppID numeric (D09); prefix CLIN_{UIC}_{data}_{HHMM}.xml
+      gaps:
+        - D01
+        - D04
+        - D09
+      milestone: M5
+    - service: SiuiWS
+      operation: sendReport
+      variant: RECA/CMS+ZIP+Base64
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (ImportRecoveryAmbReport.xsd, anexa 011)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: Numai recoveryAmbServices; reteta, nota medicala si boli cronice refuzate explicit; prefix RECA_
+      gaps:
+        - D01
+        - D04
+        - D10
+      milestone: M5
+    - service: SiuiWS
+      operation: getReportFeedback
+      variant: CLIN/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (Feedback_Clinic.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: 'Feedback_Clinic.xsd: errors obligatoriu, AppID zecimal (D09)'
+      gaps:
+        - D02
+        - D09
+      milestone: M5
+    - service: SiuiWS
+      operation: getReportFeedback
+      variant: RECA/zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (Feedback_RECA_RECS.xsd)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T27
+      limitations: state este sir de caractere in schema (true/false); dailyCure fara AppID, corelat dupa ordine
+      gaps:
+        - D02
+        - D10
+      milestone: M5
+    - service: SiuiWS
       operation: generatePrescriptionSeries
       variant: '*'
       source_path: wsdl/SiuiWS.wsdl

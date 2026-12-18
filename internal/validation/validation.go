@@ -16,6 +16,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/civil"
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/contracts"
+	"github.com/agilegeeks/pias-simulator/internal/profile"
 	"github.com/agilegeeks/pias-simulator/internal/refdata"
 	"github.com/agilegeeks/pias-simulator/internal/rules"
 	"github.com/agilegeeks/pias-simulator/internal/siui"
@@ -52,11 +53,14 @@ type Outcome struct {
 
 // Validate runs a prevalidation. op is validateEnlisted or validateReport.
 func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op, reportXML, reportType, requestType string) ([]byte, *Outcome, *soap.Fault) {
-	if reportType != "MF" {
-		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REPORT_TYPE", "reportType nesuportat in aceasta livrare (doar MF)")
+	pf := profile.ByReportType(reportType)
+	if pf == nil {
+		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REPORT_TYPE", "reportType nesuportat in aceasta livrare (MF, CLIN, RECA)")
 	}
-	if requestType != RqEnlisted && requestType != RqServices {
-		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REQUEST_TYPE", "requestType nesuportat (RQ_MF_ENLISTED sau RQ_MF_SERVICES)")
+	// The request type must belong to the report type: RQ_CLIN_SRV is never an alias of
+	// RQ_MF_SERVICES and RQ_RECA_SRV is never an alias of RQ_CLIN_SRV.
+	if !(requestType == pf.RequestType || (pf.Code == "MF" && requestType == RqEnlisted)) {
+		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REQUEST_TYPE", "requestType nesuportat pentru reportType "+reportType+" (asteptat "+pf.RequestType+")")
 	}
 	if op == "validateEnlisted" && requestType != RqEnlisted {
 		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REQUEST_TYPE", "validateEnlisted accepta doar RQ_MF_ENLISTED")
@@ -70,7 +74,7 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 		f.Detail = err.Error()
 		return nil, nil, f
 	}
-	reqSchema, err := v.Reg.Schema(contracts.Key{Service: "SiuiValidateWS", Operation: op, ReportType: "MF", RequestType: requestType, Direction: "request"})
+	reqSchema, err := v.Reg.Schema(contracts.Key{Service: "SiuiValidateWS", Operation: op, ReportType: pf.Code, RequestType: requestType, Direction: "request"})
 	if err != nil {
 		return nil, nil, soap.ServerFault("SIM_SCHEMA_ROUTE", "ruta de schema indisponibila")
 	}
@@ -88,7 +92,7 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 	if root.A("reportType") != reportType {
 		return nil, nil, soap.ClientFault("SIM_REPORT_TYPE_MISMATCH", "reportType difera intre parametru si document")
 	}
-	if root.A("contractType") != "MF" {
+	if root.A("contractType") != pf.ContractCategory {
 		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REPORT_TYPE", "contractType nesuportat")
 	}
 	if root.A("providerCode") != sess.UIC {
@@ -102,7 +106,7 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 	if err != nil {
 		return nil, nil, soap.ServerFault("SIM_INTERNAL", "eroare interna")
 	}
-	cat, err := siui.LatestPublished(ctx, v.St.Pool, sess.GenID, "MF", now)
+	cat, err := siui.LatestPublished(ctx, v.St.Pool, sess.GenID, pf.CatalogueStore, now)
 	if err != nil {
 		return nil, nil, soap.ServerFault("SIM_INTERNAL", "eroare interna")
 	}
@@ -115,20 +119,30 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 		return nil, nil, soap.ServerFault("SIM_INTERNAL", "eroare interna")
 	}
 	contractNo := root.A("contractNo")
+	if !providerHolds(snap, sess.ProviderID, pf.ContractCategory) {
+		f := soap.ClientFault("SIM_NO_CONTRACT_FOR_CATEGORY", "furnizorul nu are contract "+pf.ContractCategory+": fara drepturi pe acest profil")
+		f.Class = "access"
+		return nil, nil, f
+	}
 	if exists, _ := snap.ContractActive(sess.ProviderID, contractNo, "0001-01-01"); !exists {
 		return nil, nil, soap.ClientFault("SIM_UNKNOWN_CONTRACT", "contract necunoscut pentru furnizor")
 	}
-	if c := snap.Contracts[contractNo]; c.Category != "MF" {
-		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REPORT_TYPE", "contractul nu este MF")
+	if c := snap.Contracts[contractNo]; c.Category != pf.ContractCategory {
+		return nil, nil, soap.ClientFault("SIM_UNSUPPORTED_REPORT_TYPE", "contractul nu este "+pf.ContractCategory)
 	}
 
-	rq := &rules.Request{Scope: "MF_PREVALIDATION", ProviderID: sess.ProviderID, UIC: sess.UIC, ContractNo: contractNo,
-		Stencil: root.A("stencil"), ReportDate: root.A("reportDate")}
+	rq := &rules.Request{Scope: pf.Scope("PREVALIDATION"), ProviderID: sess.ProviderID, UIC: sess.UIC, ContractNo: contractNo,
+		Stencil: root.A("stencil"), ReportDate: root.A("reportDate"), NoPack: !pf.PackRequired}
 	var itemKinds []itemRef
 	var fault *soap.Fault
-	if requestType == RqServices {
+	switch {
+	case pf.Code == "CLIN":
+		itemKinds, fault = buildClin(root, rq)
+	case pf.Code == "RECA":
+		itemKinds, fault = buildReca(root, rq)
+	case requestType == RqServices:
 		itemKinds, fault = buildServices(root, rq)
-	} else {
+	default:
 		itemKinds, fault = buildEnlisted(root, rq)
 	}
 	if fault != nil {
@@ -140,12 +154,21 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 	rs := v.Rules()
 	findings := rs.Evaluate(rq, snap)
 
-	respKey := contracts.Key{Service: "SiuiValidateWS", Operation: op, ReportType: "MF", RequestType: requestType, Direction: "response"}
+	respKey := contracts.Key{Service: "SiuiValidateWS", Operation: op, ReportType: pf.Code, RequestType: requestType, Direction: "response"}
 	respSchema, err := v.Reg.Schema(respKey)
 	if err != nil {
 		return nil, nil, soap.ServerFault("SIM_SCHEMA_ROUTE", "ruta de schema indisponibila")
 	}
-	out, state := render(requestType, itemKinds, findings, now, v.Cfg.Location)
+	var out []byte
+	var state int
+	switch pf.Code {
+	case "CLIN":
+		out, state = renderClin(itemKinds, findings, now, v.Cfg.Location)
+	case "RECA":
+		out, state = renderReca(itemKinds, findings, now, v.Cfg.Location)
+	default:
+		out, state = render(requestType, itemKinds, findings, now, v.Cfg.Location)
+	}
 	if err := respSchema.Validate(out); err != nil {
 		f := soap.ServerFault("SIM_OWN_RESPONSE_INVALID", "eroare interna la generarea raspunsului")
 		f.Detail = err.Error()
@@ -445,4 +468,13 @@ func (v *Validator) deferredServices(ctx context.Context, gen int64) (map[string
 		out[id] = true
 	}
 	return out, rows.Err()
+}
+
+func providerHolds(snap *refdata.Snapshot, provider, category string) bool {
+	for _, c := range snap.Contracts {
+		if c.Provider == provider && c.Category == category {
+			return true
+		}
+	}
+	return false
 }

@@ -125,6 +125,20 @@ func NewRegistry(contractsDir string, m *Manifest) (*Registry, error) {
 	}
 	add("SiuiValidateWS", "validateReport", "MF", "RQ_MF_SERVICES", "request", "validare/PrimaryCareServicesValidateRequest.xsd")
 	add("SiuiValidateWS", "validateReport", "MF", "RQ_MF_SERVICES", "response", "validare/PrimaryCareServicesValidateResponse.xsd")
+	// M5: distinct document profiles with their own routing. REC (getCatalogues) and RECA
+	// (everything else) are different codes and are never mapped to each other.
+	add("SiuiWS", "getCatalogues", "CLIN", "", "response", "raportare/NomenclatoareClinic.xsd")
+	add("SiuiWS", "getCatalogues", "REC", "", "response", "raportare/NomenclatoareRecuperare.xsd")
+	add("SiuiWS", "getProviderInfo", "CLIN", "", "response", "raportare/PersonalizedFileClinic.xsd")
+	add("SiuiWS", "getProviderInfo", "RECA", "", "response", "raportare/PersonalizedFileRecoveryAmb.xsd")
+	add("SiuiWS", "sendReport", "CLIN", "", "request", "raportare/ImportClinicReport.xsd")
+	add("SiuiWS", "sendReport", "RECA", "", "request", "raportare/ImportRecoveryAmbReport.xsd")
+	add("SiuiWS", "getReportFeedback", "CLIN", "", "response", "raportare/Feedback_Clinic.xsd")
+	add("SiuiWS", "getReportFeedback", "RECA", "", "response", "raportare/Feedback_RECA_RECS.xsd")
+	add("SiuiValidateWS", "validateReport", "CLIN", "RQ_CLIN_SRV", "request", "validare/ClinicSpecialityServicesValidateRequest.xsd")
+	add("SiuiValidateWS", "validateReport", "CLIN", "RQ_CLIN_SRV", "response", "validare/ClinicSpecialityServicesValidateResponse.xsd")
+	add("SiuiValidateWS", "validateReport", "RECA", "RQ_RECA_SRV", "request", "validare/RecoveryAmbulatoryServicesValidateRequest.xsd")
+	add("SiuiValidateWS", "validateReport", "RECA", "RQ_RECA_SRV", "response", "validare/RecoveryAmbulatoryServicesValidateResponse.xsd")
 	files := map[string]bool{}
 	for _, f := range r.routes {
 		files[f] = true

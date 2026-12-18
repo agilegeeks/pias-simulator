@@ -16,7 +16,7 @@ import (
 )
 
 // Installed scenarios. mf-baseline is the reference; the others are single deltas.
-var Names = []string{"mf-baseline", "mf-physician-ended", "mf-empty-list"}
+var Names = []string{"mf-baseline", "mf-physician-ended", "mf-empty-list", "clin-reca-baseline"}
 
 type ScenarioInfo struct {
 	Name        string `json:"name"`
@@ -28,6 +28,7 @@ func List() []ScenarioInfo {
 		{"mf-baseline", "Doi furnizori, trei medici, P01-P07, nomenclator nov/dec 2026 (set de referinta)"},
 		{"mf-physician-ended", "Ca mf-baseline, dar SIM002 inceteaza la 30.11.2026"},
 		{"mf-empty-list", "Ca mf-baseline, dar medicul SIM002 nu are pacienti inscrisi (lista goala)"},
+		{"clin-reca-baseline", "Ca mf-baseline, plus contracte CLIN (C101) si RECA (C201) pentru SIM-A; SIM-B ramane doar cu MF (fara drepturi CLIN/RECA)"},
 	}
 }
 
@@ -166,7 +167,13 @@ func build(ctx context.Context, tx pgx.Tx, gen int64, name string, cfg *config.C
 	if err := buildCards(ctx, tx, gen); err != nil {
 		return err
 	}
-	return buildCatalogues(ctx, tx, gen, cfg)
+	if err := buildCatalogues(ctx, tx, gen, cfg); err != nil {
+		return err
+	}
+	if name == "clin-reca-baseline" {
+		return buildProfiles(ctx, tx, gen, cfg)
+	}
+	return nil
 }
 
 // buildCards seeds the synthetic cards and the two virtual readers (M4). A card that is
@@ -185,6 +192,112 @@ func buildCards(ctx context.Context, tx pgx.Tx, gen int64) error {
 	}
 	for _, r := range []struct{ id, label string }{{"reader-1", "Cititor virtual 1"}, {"reader-2", "Cititor virtual 2"}} {
 		if _, err := tx.Exec(ctx, `INSERT INTO card_readers (generation_id,id,label) VALUES ($1,$2,$3)`, gen, r.id, r.label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// buildProfiles seeds the M5 data: a CLIN contract (annex 007) and a RECA contract (annex
+// 011) for SIM-A, their physicians and specialities and the two nomenclatures. SIM-B keeps
+// only its MF contract, which gives no right on either profile.
+func buildProfiles(ctx context.Context, tx pgx.Tx, gen int64, cfg *config.Config) error {
+	exec := func(sql string, args ...any) error {
+		_, err := tx.Exec(ctx, sql, args...)
+		return err
+	}
+	loc := cfg.Location
+	issue := func(d string) time.Time {
+		t, _ := time.ParseInLocation("2006-01-02", d, loc)
+		return t
+	}
+	for _, c := range []struct{ id, cat string }{{"C101", "CLIN"}, {"C201", "RECA"}} {
+		if err := exec(`INSERT INTO contracts (generation_id,id,provider_id,category,contract_date,valid_during,org_unit_code) VALUES ($1,$2,'SIM-A',$3,'2025-12-10',daterange('2026-01-01','2027-01-01','[)'),'SIMCAS')`, gen, c.id, c.cat); err != nil {
+			return err
+		}
+	}
+	for _, ph := range []struct{ st, first, last string }{{"SIM101", "Medic", "Cardiolog"}, {"SIM102", "Medic", "Ortoped"}, {"SIM201", "Medic", "Recuperare"}} {
+		if err := exec(`INSERT INTO physicians (generation_id,stencil,first_name,last_name) VALUES ($1,$2,$3,$4)`, gen, ph.st, ph.first, ph.last); err != nil {
+			return err
+		}
+	}
+	for _, cp := range []struct{ contract, st, spec string }{{"C101", "SIM101", "CARD"}, {"C101", "SIM102", "ORTO"}, {"C201", "SIM201", "FIZIO"}} {
+		if err := exec(`INSERT INTO contract_physicians (generation_id,contract_id,provider_id,stencil,valid_during) VALUES ($1,$2,'SIM-A',$3,daterange('2026-01-01',NULL,'[)'))`, gen, cp.contract, cp.st); err != nil {
+			return err
+		}
+		if err := exec(`INSERT INTO physician_specialities (generation_id,contract_id,provider_id,stencil,speciality_code,valid_during) VALUES ($1,$2,'SIM-A',$3,$4,daterange('2026-01-01',NULL,'[)'))`, gen, cp.contract, cp.st, cp.spec); err != nil {
+			return err
+		}
+	}
+	always := `daterange('2026-01-01',NULL,'[)')`
+	item := func(ver int, typ, code, name, desc, attrs, period string) error {
+		return exec(`INSERT INTO catalogue_items (generation_id,version_id,item_type,code,name,description,attrs,period) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,`+period+`)`, gen, ver, typ, code, name, desc, attrs)
+	}
+	// ---- CLIN nomenclature: two editions, the second one is not yet published.
+	for _, v := range []struct {
+		id        int
+		issue     string
+		published bool
+		extra     bool
+	}{{11, "2026-12-01", true, false}, {12, "2026-12-17", false, true}} {
+		var pub any
+		if v.published {
+			pub = issue(v.issue)
+		}
+		if err := exec(`INSERT INTO catalogue_versions (generation_id,id,category,issue_date,published_at) VALUES ($1,$2,'CLIN',$3,$4)`, gen, v.id, issue(v.issue), pub); err != nil {
+			return err
+		}
+		if err := item(v.id, "pack", "BASE", "Pachet clinic de baza simulat", "", "{}", always); err != nil {
+			return err
+		}
+		for _, sp := range [][2]string{{"CARD", "Cardiologie sintetica"}, {"ORTO", "Ortopedie sintetica"}} {
+			if err := item(v.id, "speciality", sp[0], sp[1], "", "{}", always); err != nil {
+				return err
+			}
+		}
+		for _, gr := range [][3]string{{"GC", "Servicii de cardiologie", "CARD"}, {"GO", "Servicii de ortopedie", "ORTO"}} {
+			if err := item(v.id, "group", gr[0], gr[1], "", "{}", always); err != nil {
+				return err
+			}
+			if err := item(v.id, "group_specialty", gr[0]+"-"+gr[2], gr[0]+" - "+gr[2], "", fmt.Sprintf(`{"group":%q,"specialty":%q}`, gr[0], gr[2]), always); err != nil {
+				return err
+			}
+		}
+		svcs := []struct{ code, name, group, to string }{
+			{"CL01", "Consultatie cardiologie simulata", "GC", ""},
+			{"CL02", "Ecografie cardiaca simulata", "GC", ""},
+			{"CL03", "Consultatie ortopedie simulata", "GO", ""},
+			{"CL04", "Serviciu ortopedie simulat expirat la 01.12", "GO", "2026-12-01"},
+		}
+		if v.extra {
+			svcs = append(svcs, struct{ code, name, group, to string }{"CL05", "Serviciu nou in editia din 17.12", "GC", ""})
+		}
+		for _, sv := range svcs {
+			f, t := dr("2026-01-01", sv.to)
+			if err := exec(`INSERT INTO catalogue_items (generation_id,version_id,item_type,code,name,description,attrs,period) VALUES ($1,$2,'service',$3,$4,'',$5::jsonb,daterange($6::date,$7::date,'[)'))`,
+				gen, v.id, sv.code, sv.name, fmt.Sprintf(`{"group":%q,"isExam":true}`, sv.group), f, t); err != nil {
+				return err
+			}
+			if err := exec(`INSERT INTO service_packages (generation_id,version_id,service_code,pack_code,period) VALUES ($1,$2,$3,'BASE',daterange($4::date,$5::date,'[)'))`, gen, v.id, sv.code, f, t); err != nil {
+				return err
+			}
+		}
+	}
+	// ---- REC nomenclature (getCatalogues partnerCategory=REC; the contract category is RECA).
+	if err := exec(`INSERT INTO catalogue_versions (generation_id,id,category,issue_date,published_at) VALUES ($1,21,'REC',$2,$2)`, gen, issue("2026-12-01")); err != nil {
+		return err
+	}
+	if err := item(21, "speciality", "FIZIO", "Fizioterapie sintetica", "", "{}", always); err != nil {
+		return err
+	}
+	for _, sv := range []struct{ code, name, tariff, typ, to string }{
+		{"RC01", "Kinetoterapie simulata", "25.00", "RC", ""},
+		{"RC02", "Electroterapie simulata", "30.00", "RECI", ""},
+		{"RC03", "Masaj simulat expirat la 01.12", "20.00", "RC", "2026-12-01"},
+	} {
+		f, t := dr("2026-01-01", sv.to)
+		if err := exec(`INSERT INTO catalogue_items (generation_id,version_id,item_type,code,name,description,attrs,period) VALUES ($1,21,'service',$2,$3,'',$4::jsonb,daterange($5::date,$6::date,'[)'))`,
+			gen, sv.code, sv.name, fmt.Sprintf(`{"tariff":%q,"serviceType":%q}`, sv.tariff, sv.typ), f, t); err != nil {
 			return err
 		}
 	}
@@ -320,7 +433,7 @@ func Cleanup(ctx context.Context, st *store.Store) error {
 	}
 	rows.Close()
 	tables := []string{"card_pairings", "card_local_services", "card_artifacts", "card_sessions", "card_insertions", "card_readers", "card_cards", "fault_hits", "fault_rules", "download_grants", "report_items", "report_outcomes", "report_attempts", "report_jobs", "reports", "artifacts",
-		"validation_findings", "validation_runs", "sessions", "enrollments", "person_categories", "insurance_periods", "persons", "contract_physicians", "physicians",
+		"validation_findings", "validation_runs", "sessions", "enrollments", "person_categories", "insurance_periods", "persons", "physician_specialities", "contract_physicians", "physicians",
 		"contracts", "service_packages", "catalogue_items", "catalogue_versions", "principals", "providers", "reference_versions", "scenario_clock"}
 	for _, id := range ids {
 		err := st.WithTx(ctx, func(tx pgx.Tx) error {

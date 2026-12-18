@@ -50,7 +50,8 @@ type Set struct {
 }
 
 var validSources = map[string]bool{"SCHEMA": true, "DOCUMENTED": true, "OBSERVED": true, "INFERRED": true, "SCENARIO": true}
-var validScopes = map[string]bool{"MF_PREVALIDATION": true, "MF_PERIODIC": true, "MF_INGEST": true, "ACCESS": true}
+var validScopes = map[string]bool{"MF_PREVALIDATION": true, "MF_PERIODIC": true, "MF_INGEST": true, "ACCESS": true,
+	"CLIN_PREVALIDATION": true, "CLIN_PERIODIC": true, "CLIN_INGEST": true, "RECA_PREVALIDATION": true, "RECA_PERIODIC": true, "RECA_INGEST": true}
 
 // Parse validates and builds a rule set from YAML.
 func Parse(yamlText []byte) (*Set, error) {
@@ -122,7 +123,7 @@ func (s *Set) Get(id string) *Rule { return s.byID[id] }
 // ---------------------------------------------------------------------------- input
 
 type Item struct {
-	Kind          string // service | operation
+	Kind          string // service | operation | dailyCure (RECA series day)
 	Path          string
 	AppID         string
 	PID, CID      string
@@ -134,6 +135,11 @@ type Item struct {
 	Event         string
 	ParentStencil string
 	ParentAppID   string
+	// M5: reported speciality (CLIN) and the series a day belongs to (RECA).
+	Speciality string
+	Series     string // path of the owning service for dailyCure items
+	SeriesFrom string // first admissible day of the series (service date)
+	SeriesTo   string // last admissible day (end of the medical recommendation), "" = open
 }
 
 type Request struct {
@@ -146,6 +152,8 @@ type Request struct {
 	PeriodFrom string
 	PeriodTo   string
 	Items      []Item
+	// NoPack is true for profiles whose services carry no package (RECA).
+	NoPack bool
 	// Deferred holds service IDs kept pending by the virtual card while offline (LOC10).
 	Deferred map[string]bool
 }
@@ -179,6 +187,8 @@ var evaluators = map[string]evalFn{
 	"enlisted_movement":             evalMovement,
 	"parent_child_consistency":      evalParentChild,
 	"card_unavailable_deferred":     evalCardDeferred,
+	"speciality_allows_service":     evalSpeciality,
+	"series_days":                   evalSeriesDays,
 }
 
 // Evaluate returns the findings ordered by element order, then by rule ID.
@@ -235,7 +245,7 @@ func evalContractPhysician(rq *Request, it *Item, _ int, snap *refdata.Snapshot,
 	if st == "" {
 		st = rq.Stencil
 	}
-	if !snap.PhysicianActive(rq.ContractNo, st, it.Date) {
+	if st != "" && !snap.PhysicianActive(rq.ContractNo, st, it.Date) {
 		return []hit{{variant: "physician"}}
 	}
 	return nil
@@ -251,6 +261,8 @@ func evalActiveService(rq *Request, it *Item, _ int, snap *refdata.Snapshot, _ *
 		return []hit{{variant: ""}} // default: SIM_UNKNOWN_SERVICE
 	case len(m.Active) == 0:
 		return []hit{{variant: "inactive"}}
+	case rq.NoPack:
+		return nil // the profile has no package: only existence and activity are checked
 	case len(m.PackOK) == 0:
 		return []hit{{variant: "package"}}
 	case len(m.PackOK) > 1:
@@ -264,6 +276,12 @@ func evalSingleVersion(rq *Request, it *Item, _ int, snap *refdata.Snapshot, _ *
 		return nil
 	}
 	m := snap.LookupService(it.Code, it.Pack, it.Date)
+	if rq.NoPack {
+		if len(m.Active) > 1 {
+			return []hit{{}}
+		}
+		return nil
+	}
 	if len(m.PackOK) > 1 {
 		return []hit{{}}
 	}
@@ -345,4 +363,59 @@ func evalParentChild(rq *Request, it *Item, _ int, _ *refdata.Snapshot, _ *Rule)
 		return []hit{{}}
 	}
 	return nil
+}
+
+// evalSpeciality (LOC11, CLIN): a service of a group may only be reported by a physician
+// whose speciality is one the group admits. The group-to-speciality map comes from the
+// edition of the clinic nomenclature; the physician's specialities come from the
+// personalization of the contract.
+func evalSpeciality(rq *Request, it *Item, _ int, snap *refdata.Snapshot, _ *Rule) []hit {
+	if it.Kind != "service" || it.Code == "" || it.Date == "" {
+		return nil
+	}
+	group := snap.ServiceGroup[it.Code]
+	allowed := snap.GroupSpecialties[group]
+	if group == "" || len(allowed) == 0 {
+		return nil // the service is not constrained by a speciality
+	}
+	held := snap.SpecialitiesOf(rq.ContractNo, it.Stencil, it.Date)
+	if it.Speciality != "" {
+		if !containsStr(held, it.Speciality) {
+			return []hit{{variant: "physician"}} // declared speciality not held by the physician
+		}
+		held = []string{it.Speciality}
+	}
+	for _, h := range held {
+		if containsStr(allowed, h) {
+			return nil
+		}
+	}
+	return []hit{{variant: ""}}
+}
+
+// evalSeriesDays (LOC12, RECA): the days of one series stay inside the interval of the
+// medical recommendation and are not repeated. Scenario policy, not an observed rule.
+func evalSeriesDays(rq *Request, it *Item, idx int, _ *refdata.Snapshot, _ *Rule) []hit {
+	if it.Kind != "dailyCure" || it.Date == "" {
+		return nil
+	}
+	if (it.SeriesFrom != "" && it.Date < it.SeriesFrom) || (it.SeriesTo != "" && it.Date > it.SeriesTo) {
+		return []hit{{variant: "range"}}
+	}
+	for j := 0; j < idx; j++ {
+		o := &rq.Items[j]
+		if o.Kind == "dailyCure" && o.Series == it.Series && o.Date == it.Date {
+			return []hit{{variant: "repeated"}}
+		}
+	}
+	return nil
+}
+
+func containsStr(xs []string, v string) bool {
+	for _, x := range xs {
+		if x == v {
+			return true
+		}
+	}
+	return false
 }

@@ -73,7 +73,7 @@ paths:
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [scenario, expected_generation], properties: {scenario: {type: string, enum: [mf-baseline, mf-physician-ended, mf-empty-list]}, expected_generation: {type: integer}}}}}
+        content: {application/json: {schema: {type: object, required: [scenario, expected_generation], properties: {scenario: {type: string, enum: [mf-baseline, mf-physician-ended, mf-empty-list, clin-reca-baseline]}, expected_generation: {type: integer}}}}}
       responses: {'201': {description: generatie noua}, '412': {$ref: '#/components/responses/Err'}, '422': {$ref: '#/components/responses/Err'}}
   /api/v1/clock:
     get: {summary: Ceasul scenariului, responses: {'200': {description: ok}}}

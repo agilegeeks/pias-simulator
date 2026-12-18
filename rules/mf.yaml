@@ -44,7 +44,7 @@ rules:
     source: INFERRED
     source_ref: "local-policy/mf/contract-physician-v1"
     evaluator: contract_physician_active
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: error
     local_code: SIM_CONTRACT_NOT_ACTIVE
     message: Contractul nu este activ in ziua serviciului
@@ -62,7 +62,7 @@ rules:
     source: INFERRED
     source_ref: "local-policy/mf/catalogue-v1"
     evaluator: active_service_in_package
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: error
     local_code: SIM_UNKNOWN_SERVICE
     message: Cod inexistent în catalogul SIM
@@ -80,7 +80,7 @@ rules:
     source: SCENARIO
     source_ref: "local-policy/mf/catalogue-ambiguity-v1"
     evaluator: single_applicable_version
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: error
     local_code: SIM_AMBIGUOUS_CATALOGUE
     message: Mai multe versiuni la fel de aplicabile in catalog (eroare de configurare)
@@ -91,7 +91,7 @@ rules:
     source: INFERRED
     source_ref: "local-policy/mf/quantity-interval-v1"
     evaluator: positive_quantity_in_interval
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: error
     local_code: SIM_INVALID_QUANTITY
     message: Cantitatea trebuie sa fie pozitiva
@@ -109,7 +109,7 @@ rules:
     source: SCENARIO
     source_ref: "local-policy/mf/duplicate-v1"
     evaluator: duplicate_key
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: warning
     local_code: SIM_DUPLICATE_SERVICE
     message: Serviciu dublat pe aceeasi cheie (persoana, cod, data, medic)
@@ -120,7 +120,7 @@ rules:
     source: SCENARIO
     source_ref: "local-policy/mf/person-state-v1"
     evaluator: person_state_at_service
-    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    scope: [MF_PREVALIDATION, MF_PERIODIC, CLIN_PREVALIDATION, CLIN_PERIODIC, RECA_PREVALIDATION, RECA_PERIODIC]
     severity: warning
     local_code: SIM_PERSON_NOT_INSURED
     message: Persoana nu este asigurata la data serviciului
@@ -173,10 +173,45 @@ rules:
     source: SCENARIO
     source_ref: "local-policy/mf/card-offline-v1"
     evaluator: card_unavailable_deferred
-    scope: [MF_PREVALIDATION]
+    scope: [MF_PREVALIDATION, CLIN_PREVALIDATION, RECA_PREVALIDATION]
     severity: warning
     local_code: SIM_CARD_OFFLINE_DEFERRED
     message: Card simulat indisponibil, serviciu marcat pentru verificare ulterioara
     enabled: true
     tests: [T25]
     notes: Activa din M4. Se aplica serviciilor confirmate offline pe cititorul virtual si aflate in asteptare locala (fara efect juridic).
+  - id: LOC11
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/clin/speciality-v1"
+    evaluator: speciality_allows_service
+    scope: [CLIN_PREVALIDATION, CLIN_PERIODIC]
+    severity: error
+    local_code: SIM_SPECIALITY_NOT_ALLOWED
+    message: Serviciul nu este permis pentru specialitatea sintetica a medicului
+    enabled: true
+    variants:
+      physician:
+        local_code: SIM_PHYSICIAN_SPECIALITY_MISSING
+        message: Medicul nu are specialitatea declarata pe contract in ziua serviciului
+    tests: [T27]
+    notes: Politica de scenariu M5 (grup de servicii - specialitati din nomenclatorul sintetic). Nu este regula CNAS observata.
+  - id: LOC12
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/reca/series-days-v1"
+    evaluator: series_days
+    scope: [RECA_PREVALIDATION, RECA_PERIODIC]
+    severity: error
+    local_code: SIM_SERIES_DAY_OUT_OF_RANGE
+    message: Ziua seriei este in afara intervalului recomandarii medicale
+    enabled: true
+    variants:
+      range:
+        local_code: SIM_SERIES_DAY_OUT_OF_RANGE
+        message: Ziua seriei este in afara intervalului recomandarii medicale
+      repeated:
+        local_code: SIM_SERIES_DAY_REPEATED
+        message: Ziua este repetata in aceeasi serie
+    tests: [T27]
+    notes: Politica de scenariu M5 pentru mai multe zile ale aceleiasi serii. Orice limita de proceduri este initial politica de scenariu.

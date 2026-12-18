@@ -209,7 +209,7 @@ func PersonalizedXML(snap *refdata.Snapshot, providerID string, start, stop stri
 	prov := snap.Providers[providerID]
 	var contracts []*refdata.Contract
 	for _, c := range snap.Contracts {
-		if c.Provider == providerID && c.Range.Overlaps(refdata.DateRange{From: start, ToExcl: nextDay(stop)}) {
+		if c.Provider == providerID && c.Category == "MF" && c.Range.Overlaps(refdata.DateRange{From: start, ToExcl: nextDay(stop)}) {
 			contracts = append(contracts, c)
 		}
 	}

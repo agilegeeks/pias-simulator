@@ -20,6 +20,7 @@ care declara `RaportariException` in WSDL.
 | 9107 | `SIM_FILENAME_CONFLICT` | Acelasi nume, alt continut (rezultatul anterior ramane) |
 | 9108 | `SIM_LIMIT_EXCEEDED` | Dimensiune Base64/ZIP/XML peste limita |
 | 9109 | `SIM_QUOTA_EXCEEDED` | Cota de stocare a instantei |
+| 9110 | `SIM_NO_CONTRACT_FOR_CATEGORY` | M5: furnizorul nu are contract de categoria profilului cerut (CLIN/RECA/MF) — profil fara drepturi. La `validateReport` aceeasi situatie este un Fault `Client` simplu, fara `errorCode` (WSDL-ul nu declara `RaportariException` acolo) |
 | 9201 | `SIM_DATES_ORDER` | `start` dupa `stop` |
 | 9202 | `SIM_ACCESS_DENIED` | UIC strain (acelasi raspuns ca pentru UIC inexistent: fara divulgare) |
 | 9203 | `SIM_ACCESS_DENIED` | Parafa inaccesibila (acelasi raspuns ca pentru parafa inexistenta) |
@@ -85,3 +86,17 @@ Coduri locale, stabile; o eroare nu contine niciodata artefact, sesiune sau semn
 | `SIM_NETWORK_UNAVAILABLE`, `SIM_SERVICE_UNKNOWN` | 409, 404 | Reconciliere fara conectivitate / fara serviciu local cu acel ID |
 | `SIM_CARD_UNAVAILABLE` | 503 | Defect `card_action: unavailable` |
 | `SIM_ARTIFACT_UNKNOWN`, `SIM_ARTIFACT_MISMATCH`, `SIM_DIGEST_MISMATCH` | 200 `valid:false` | Rezultatele verificatorului local |
+
+## Profiluri CLIN / RECA (M5)
+
+Coduri locale; in documentele de business apar doar in `error/@code`, unde schema tipului admite sirul.
+
+| Cod | Unde | Situatie |
+|---|---|---|
+| `SIM_NO_CONTRACT_FOR_CATEGORY` | Fault (9110 / Client) | Fara contract de categoria profilului |
+| `SIM_CONTRACT_CATEGORY_MISMATCH` | Fault | Contractul din raport nu are categoria profilului (ex. contract MF intr-un raport CLIN) |
+| `SIM_APPID_NOT_DECIMAL` | Fault / eroare de element (CLIN) | D09: `Feedback_Clinic.xsd` tipizeaza `AppID` ca `xs:decimal`; simulatorul cere `AppID` numeric |
+| `SIM_SPECIALITY_NOT_ALLOWED` | `error/@code` (LOC11) | Serviciul nu este permis pentru specialitatea medicului (grup → specialitate din nomenclator) |
+| `SIM_PHYSICIAN_SPECIALITY_MISSING` | `error/@code` (LOC11) | Medicul nu are nicio specialitate inregistrata pe contract la data serviciului |
+| `SIM_SERIES_DAY_OUT_OF_RANGE` | `error/@code` (LOC12, RECA) | Ziua seriei in afara perioadei serviciului |
+| `SIM_SERIES_DAY_REPEATED` | `error/@code` (LOC12, RECA) | Aceeasi zi repetata in serie |

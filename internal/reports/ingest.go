@@ -17,6 +17,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/auth"
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/contracts"
+	"github.com/agilegeeks/pias-simulator/internal/profile"
 	"github.com/agilegeeks/pias-simulator/internal/rules"
 	"github.com/agilegeeks/pias-simulator/internal/siui"
 	"github.com/agilegeeks/pias-simulator/internal/soap"
@@ -39,6 +40,7 @@ const (
 	CodeDatesOrder      = 9201
 	CodeUICDenied       = 9202
 	CodeStencilDenied   = 9203
+	CodeNoContract      = 9110 // M5: the provider has no contract of the requested category
 )
 
 func rf(code int, local, msg string) *soap.Fault {
@@ -48,12 +50,15 @@ func rf(code int, local, msg string) *soap.Fault {
 
 // ReportSnapshot is the normalized, synthetic-only content stored with the job.
 type ReportSnapshot struct {
+	Profile    string     `json:"profile,omitempty"` // "" = MF (rows written before M5)
 	AppID      string     `json:"app_id"`
 	RapDate    string     `json:"rap_date"`
 	StartFrom  string     `json:"start_from"`
 	EndTo      string     `json:"end_to"`
 	ContractNo string     `json:"contract_no"`
 	Physicians []PhysSnap `json:"physicians"`
+	Clin       []ClinSvc  `json:"clin,omitempty"` // CLIN: clinicServices/clinicService
+	Reca       []RecaEp   `json:"reca,omitempty"` // RECA: recoveryAmbServices/recoveryAmbService
 }
 
 type PhysSnap struct {
@@ -116,7 +121,7 @@ type SendResult struct {
 	Possible  bool
 }
 
-var nameRe = regexp.MustCompile(`^(MF)_(\d{8})_(\d{8})_(\d{4})\.xml$`)
+var nameRe = regexp.MustCompile(`^(MF|CLIN|RECA)_(\d{8})_(\d{8})_(\d{4})\.xml$`)
 
 var (
 	svcUnsupportedAttrs = map[string]bool{"cardNo": true, "authorizedPersonCid": true, "signature": true, "signHash": true, "imc": true, "bloodPressure": true,
@@ -126,8 +131,9 @@ var (
 
 // Prepare runs every synchronous check without writing anything.
 func (s *Service) Prepare(ctx context.Context, sess *auth.Session, reportType, b64 string) (*Prepared, *soap.Fault) {
-	if reportType != "MF" {
-		return nil, rf(CodeUnsupported, "SIM_UNSUPPORTED_REPORT_TYPE", "reportType nesuportat in aceasta livrare (doar MF)")
+	pf := profile.ByReportType(reportType)
+	if pf == nil {
+		return nil, rf(CodeUnsupported, "SIM_UNSUPPORTED_REPORT_TYPE", "reportType nesuportat in aceasta livrare (MF, CLIN, RECA)")
 	}
 	zipBytes, err := DecodeBase64(b64, s.Cfg.Limits.MaxZipDecoded)
 	switch {
@@ -174,17 +180,26 @@ func (s *Service) Prepare(ctx context.Context, sess *auth.Session, reportType, b
 		f.Detail = err.Error()
 		return nil, f
 	}
-	schema, err := s.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "sendReport", ReportType: "MF", Direction: "request"})
+	schema, err := s.Reg.Schema(contracts.Key{Service: "SiuiWS", Operation: "sendReport", ReportType: pf.Code, Direction: "request"})
 	if err != nil {
 		return nil, soap.ServerFault("SIM_SCHEMA_ROUTE", "ruta de schema indisponibila")
 	}
 	if err := schema.Validate(xmlBytes); err != nil {
-		f := rf(CodeBadXSD, "SIM_XSD_INVALID", "documentul nu respecta ImportPhysicianReport.xsd")
+		f := rf(CodeBadXSD, "SIM_XSD_INVALID", "documentul nu respecta "+pf.ImportSchema)
 		f.Schema = schema.Name
 		f.Detail = err.Error()
 		return nil, f
 	}
-	snap, fault := normalize(root, sess)
+	var snap *ReportSnapshot
+	var fault *soap.Fault
+	switch pf.Code {
+	case "CLIN":
+		snap, fault = normalizeClin(root, sess)
+	case "RECA":
+		snap, fault = normalizeReca(root, sess)
+	default:
+		snap, fault = normalize(root, sess)
+	}
 	if fault != nil {
 		return nil, fault
 	}
@@ -286,17 +301,31 @@ func (s *Service) Commit(ctx context.Context, sess *auth.Session, p *Prepared, b
 			return err
 		}
 		// Provider-isolated contract check against the generation snapshot rows.
+		pf := profile.ByReportType(p.ReportType)
 		var cat string
 		var prov string
-		if err := tx.QueryRow(ctx, `SELECT category, provider_id FROM contracts WHERE generation_id=$1 AND id=$2`, sess.GenID, p.ContractID).Scan(&cat, &prov); err != nil || prov != sess.ProviderID || cat != "MF" {
+		if err := tx.QueryRow(ctx, `SELECT category, provider_id FROM contracts WHERE generation_id=$1 AND id=$2`, sess.GenID, p.ContractID).Scan(&cat, &prov); err != nil || prov != sess.ProviderID {
+			// A provider with no contract of the requested category has no rights to the profile.
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM contracts WHERE generation_id=$1 AND provider_id=$2 AND category=$3`, sess.GenID, sess.ProviderID, pf.ContractCategory).Scan(&n); err != nil {
+				return err
+			}
+			if n == 0 {
+				fault = rf(CodeNoContract, "SIM_NO_CONTRACT_FOR_CATEGORY", "furnizorul nu are contract "+pf.ContractCategory+": fara drepturi pe acest profil")
+				return nil
+			}
 			fault = rf(CodeIdentity, "SIM_ACCESS_DENIED", "contract necunoscut pentru furnizor")
+			return nil
+		}
+		if cat != pf.ContractCategory {
+			fault = rf(CodeIdentity, "SIM_CONTRACT_CATEGORY_MISMATCH", "contractul nu apartine categoriei "+pf.ContractCategory)
 			return nil
 		}
 		ver, err := s.St.DataVersion(ctx, sess.GenID)
 		if err != nil {
 			return err
 		}
-		cat2, err := siui.LatestPublished(ctx, tx, sess.GenID, "MF", simNow)
+		cat2, err := siui.LatestPublished(ctx, tx, sess.GenID, pf.CatalogueStore, simNow)
 		if err != nil {
 			return err
 		}
@@ -383,30 +412,41 @@ func (s *Service) Commit(ctx context.Context, sess *auth.Session, p *Prepared, b
 var ErrAbort = errors.New("abort injectat inainte de commit")
 
 func identifiersAllowed(ctx context.Context, tx pgx.Tx, gen int64, snap *ReportSnapshot) (bool, error) {
-	check := func(pid, cid string) (bool, error) {
+	for _, r := range snap.IDRefs() {
+		pid, cid := r[0], r[1]
 		if pid == "" && cid == "" {
 			return false, nil
 		}
 		if pid == "0000000000099" || cid == "00000000000000000099" {
-			return true, nil // reserved P99 key (non-existent case)
+			continue // reserved P99 key (non-existent case)
 		}
 		var n int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM persons WHERE generation_id=$1 AND ((pid IS NOT NULL AND pid=NULLIF($2,'')) OR (cid IS NOT NULL AND cid=NULLIF($3,'')))`, gen, pid, cid).Scan(&n); err != nil {
 			return false, err
 		}
-		return n > 0, nil
-	}
-	for _, ph := range snap.Physicians {
-		for _, sv := range ph.Services {
-			if ok, err := check(sv.PID, sv.CID); err != nil || !ok {
-				return false, err
-			}
-		}
-		for _, e := range ph.Enlisted {
-			if ok, err := check(e.PID, e.CID); err != nil || !ok {
-				return false, err
-			}
+		if n == 0 {
+			return false, nil
 		}
 	}
 	return true, nil
+}
+
+// IDRefs lists every (pid, cid) pair of the report, whatever its profile.
+func (s *ReportSnapshot) IDRefs() [][2]string {
+	var out [][2]string
+	for _, ph := range s.Physicians {
+		for _, sv := range ph.Services {
+			out = append(out, [2]string{sv.PID, sv.CID})
+		}
+		for _, e := range ph.Enlisted {
+			out = append(out, [2]string{e.PID, e.CID})
+		}
+	}
+	for _, c := range s.Clin {
+		out = append(out, [2]string{c.PID, c.CID})
+	}
+	for _, e := range s.Reca {
+		out = append(out, [2]string{e.PID, e.CID})
+	}
+	return out
 }

@@ -55,7 +55,7 @@ def test_t01_one_byte_change_stops_verification():
 @pytest.mark.contract
 def test_t01_manifest_lock_matches_files():
     m = json.loads((pc.CONTRACTS / "manifest.lock").read_text())
-    assert len(m["artifacts"]) == 16
+    assert len(m["artifacts"]) == 30  # 16 MF (M0) + 14 CLIN/RECA (M5)
     for a in m["artifacts"]:
         assert hashlib.sha256((SRC / a["path"]).read_bytes()).hexdigest() == a["sha256"], a["path"]
         assert a["commit"] == m["commit"]

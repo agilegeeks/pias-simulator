@@ -1,4 +1,4 @@
-# Registru de diferente D01–D08
+# Registru de diferente D01–D10
 
 SIMULATOR LOCAL · DATE SINTETICE. Fiecare rand are decizia locala curenta, tipul probei si **un test care o exercita**
 (`tests/blackbox/test_discrepancies.py`, rulat de `make test-contract` / `make test-e2e`). Nimic de aici nu este o observatie
@@ -15,6 +15,8 @@ a serverului CNAS: sunt decizii locale fundamentate pe WSDL/XSD/manualul din man
 | D06 | Schema de personalizare include lista inscrisilor, populare completa nedemonstrata | Liste complete, goale si filtrate pe medic (inscrieri active la `stop`); fara serviciu inventat de listare | `test_d06_lists_full_empty_and_filtered_without_inventing_a_service`; T08 | Exhaustivitatea reala |
 | D07 | S1 nu fixeaza politica de retrimitere, ordinea erorilor, efectul prevalidarii | Politica izolata in reguli/YAML. Prevalidarea nu modifica lista permanenta, nu creeaza raport sau job; retrimiterea cu aceeasi cheie si acelasi XML intoarce confirmarea salvata | `test_d07_prevalidation_changes_neither_the_list_nor_reports`; T11, T12, T15 | Politica reala de retrimitere |
 | D08 | `GetInsuredResponse.xsd` enumera stari dar nu are atribut/element pentru textul erorii | Se respecta XSD. Starea `-1` este injectabila; detaliile apar doar in jurnalul administrativ (`D08`) | `test_d08_state_minus_one_has_no_error_text_in_xml_but_detail_in_admin_log`; T06 | Semantica reala a `-1` |
+| D09 | Importul CLIN admite `AppID` sir, dar `Feedback_Clinic.xsd` il tipizeaza `xs:decimal` | Simulatorul cere `AppID` numeric (`SIM_APPID_NOT_DECIMAL`); dubluri in acelasi raport → `SIM_AMBIGUOUS_APPID`; feedback-ul ramane valid fata de XSD | `test_t27_*` (CLIN AppID) | Verificare cu mediul autorizat |
+| D10 | `REC` (nomenclatoare) si `RECA` (personalizare/raportare) sunt coduri distincte; feedback-ul RECA are `state` `xs:string`; `dailyCure` din import nu are `AppID` | `REC` doar in `getCatalogues`, `RECA` doar in `getProviderInfo`/`sendReport`/`getReportFeedback`, niciodata alias; `state` = `"true"`/`"false"`; `dailyCure` din feedback fara `AppID`, corelat dupa ordine (la prevalidare `dailyCure` are `AppID`) | `test_rec_is_distinct_from_reca_everywhere`, `internal/profile` | Verificare cu mediul autorizat |
 
 ## Alte decizii locale (nu sunt diferente de contract)
 
