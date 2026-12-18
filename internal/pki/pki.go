@@ -114,7 +114,7 @@ func Init(o Options) ([]string, error) {
 		}
 		tpl := &x509.Certificate{SerialNumber: serial(), Subject: pkix.Name{CommonName: "pias.local", Organization: []string{"SIMULATOR LOCAL"}},
 			NotBefore: now, NotAfter: end, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-			DNSNames: []string{"localhost", "pias", "pias-serve", "serve", "serve-strict"}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")}}
+			DNSNames: []string{"localhost", "pias", "pias-serve", "serve", "serve-strict", "card"}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")}}
 		for _, s := range o.ExtraSAN {
 			if ip := net.ParseIP(s); ip != nil {
 				tpl.IPAddresses = append(tpl.IPAddresses, ip)

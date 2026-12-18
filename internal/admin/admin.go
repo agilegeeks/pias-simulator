@@ -21,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/agilegeeks/pias-simulator/internal/card"
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/contracts"
 	"github.com/agilegeeks/pias-simulator/internal/egress"
@@ -43,6 +44,7 @@ type Admin struct {
 	Log      *slog.Logger
 	RuleSet  func() *rules.Set
 	Matrix   []contracts.Entry
+	Card     *card.Service
 	Operator string
 	Viewer   string
 	Version  string
@@ -88,8 +90,7 @@ func writeErr(w http.ResponseWriter, trace string, e *apiErr) {
 	writeJSON(w, e.Status, map[string]any{"code": e.Code, "message": e.Message, "trace_id": trace, "details": d})
 }
 
-func (a *Admin) roleOf(r *http.Request) role {
-	h := r.Header.Get("Authorization")
+func (a *Admin) bearerRole(h string) role {
 	tok, ok := strings.CutPrefix(h, "Bearer ")
 	if !ok || tok == "" {
 		return roleNone
@@ -102,6 +103,12 @@ func (a *Admin) roleOf(r *http.Request) role {
 		return roleViewer
 	}
 	return roleNone
+}
+
+// roleOf resolves the caller (Bearer for the CLI, session cookie for the UI).
+func (a *Admin) roleOf(r *http.Request) role {
+	rl, _ := a.principal(r)
+	return rl
 }
 
 type handlerFn func(r *http.Request, trace string) (int, any, *apiErr)
@@ -139,9 +146,16 @@ func (a *Admin) Handler() http.Handler {
 	mut("DELETE", "/api/v1/faults/{id}", true, a.faultDisarm)
 	read("/api/v1/rules", a.rulesList)
 	read("/api/v1/rules/{id}", a.ruleGet)
-	mut("POST", "/api/v1/readers/{id}/events", false, func(*http.Request, string) (int, any, *apiErr) {
-		return 0, nil, bad(501, "SIM_NOT_IN_SCOPE", "Cititorul virtual apartine etapei M4 (nelivrata in acest MVP)")
-	})
+	read("/api/v1/readers", a.readersList)
+	read("/api/v1/readers/{id}", a.readerGet)
+	mut("POST", "/api/v1/readers/{id}/events", true, a.readerEvent)
+	read("/api/v1/card/pairings", a.pairingsList)
+	mut("POST", "/api/v1/card/pairings", true, a.pairingCreate)
+	mux.HandleFunc("POST /api/v1/session", a.sessionLogin)
+	mux.HandleFunc("GET /api/v1/session", a.sessionGet)
+	mux.HandleFunc("DELETE /api/v1/session", a.sessionLogout)
+	mux.Handle("GET /ui/", a.uiHandler())
+	mux.Handle("GET /{$}", http.RedirectHandler("/ui/", http.StatusFound))
 	read("/api/v1/prescriptions", func(*http.Request, string) (int, any, *apiErr) {
 		return 0, nil, bad(501, "SIM_NOT_IN_SCOPE", "Prescrierea electronica apartine etapei M6 (nelivrata in acest MVP)")
 	})
@@ -155,7 +169,7 @@ func (a *Admin) Handler() http.Handler {
 func (a *Admin) wrap(min role, needsMatch bool, f handlerFn) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		trace := newTrace()
-		got := a.roleOf(r)
+		got, ui := a.principal(r)
 		if got == roleNone {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="pias-admin"`)
 			writeErr(w, trace, bad(401, "SIM_UNAUTHENTICATED", "Token administrativ lipsa sau invalid"))
@@ -163,6 +177,10 @@ func (a *Admin) wrap(min role, needsMatch bool, f handlerFn) http.HandlerFunc {
 		}
 		if got < min {
 			writeErr(w, trace, bad(403, "SIM_FORBIDDEN", "Rolul viewer nu poate face modificari"))
+			return
+		}
+		if ui != nil && r.Method != http.MethodGet && !csrfOK(r, ui) {
+			writeErr(w, trace, bad(403, "SIM_CSRF", "Protectia CSRF a respins cererea (antet X-CSRF-Token si Origin)"))
 			return
 		}
 		if err := checkParams(r); err != nil {
@@ -430,7 +448,7 @@ func (a *Admin) capabilities(r *http.Request, _ string) (int, any, *apiErr) {
 		counts[e.Status]++
 	}
 	return 200, map[string]any{"revision": a.Commit, "profile": a.Cfg.Profile, "entries": a.Matrix, "summary": counts,
-		"discrepancies": []string{"D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08"}}, nil
+		"discrepancies": discrepancies}, nil
 }
 
 func (a *Admin) scenariosList(r *http.Request, _ string) (int, any, *apiErr) {
@@ -776,4 +794,17 @@ func sortStrings(s []string) {
 			s[j], s[j-1] = s[j-1], s[j]
 		}
 	}
+}
+
+// discrepancies mirrors docs/compatibility-gaps.md (D01-D08). They are local decisions
+// where the sources disagree or are silent; none is an observed production behaviour.
+var discrepancies = []map[string]string{
+	{"id": "D01", "title": "Confirmarea sendReport: boolean in S1, xsd:int in WSDL", "decision": "Intreg pe fir: 1 receptionat, 0 refuz controlat; cod necunoscut injectabil, nu este succes", "evidence": "WSDL + S1 5.5", "test": "test_d01"},
+	{"id": "D02", "title": "Raspuns nul / catalog neschimbat / feedback indisponibil", "decision": "local-v1: wrapper fara elemente Return; schema-strict: Fault SIM_D02_UNREPRESENTABLE", "evidence": "S1 vs WSDL minOccurs=1", "test": "test_d02, T07, T24"},
+	{"id": "D03", "title": "Antet de sesiune OSCP_RESPONSE pe cale OCSP", "decision": "Antet exact OSCP_RESPONSE, fara alias si fara cookie", "evidence": "S1 5.1 (exemple)", "test": "test_d03"},
+	{"id": "D04", "title": "Pachet periodic: CMS + ZIP + Base64", "decision": "Un singur membru .xml, CMS atasat; XML nesemnat refuzat (9102)", "evidence": "S1, Anexa A11", "test": "test_d04, T13, T14"},
+	{"id": "D05", "title": "Stare numerica la prevalidare vs boolean la feedback", "decision": "Doua serializatoare; 2 nu apare niciodata in feedback", "evidence": "XSD-uri validare/raportare", "test": "test_d05"},
+	{"id": "D06", "title": "Lista inscrisilor in fisierul personalizat", "decision": "Liste complete, goale si filtrate pe medic", "evidence": "PersonalizedFileMF.xsd", "test": "test_d06, T08"},
+	{"id": "D07", "title": "Politica de retrimitere si ordinea erorilor", "decision": "Politica izolata in reguli YAML; prevalidarea nu modifica lista permanenta", "evidence": "S1 (nespecificat)", "test": "test_d07, T11, T12, T15"},
+	{"id": "D08", "title": "Starea -1 fara text de eroare in GetInsuredResponse", "decision": "Se respecta XSD; detaliul apare doar in jurnalul administrativ", "evidence": "GetInsuredResponse.xsd", "test": "test_d08, T06"},
 }

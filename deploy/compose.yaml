@@ -19,6 +19,9 @@ x-sim: &sim
     PIAS_PROFILE: ${PIAS_PROFILE:-local-v1}
     PIAS_CLOCK_MODE: ${PIAS_CLOCK_MODE:-frozen}
     PIAS_SCENARIO: ${PIAS_SCENARIO:-mf-baseline}
+    PIAS_CARD_URL: ${PIAS_CARD_URL:-https://localhost:8090}
+    PIAS_CARD_ALLOWED_ORIGINS: ${PIAS_CARD_ALLOWED_ORIGINS:-https://localhost:3000,https://localhost:3001}
+    PIAS_CARD_ALLOWED_HOSTS: ${PIAS_CARD_ALLOWED_HOSTS:-localhost:8090,127.0.0.1:8090,card:8090}
 
 services:
   init-pki:
@@ -81,6 +84,22 @@ services:
       retries: 40
     restart: unless-stopped
 
+  # Agent de card virtual (M4): protocol local al proiectului, doar pe loopback in dezvoltare.
+  card:
+    <<: *sim
+    command: ["card"]
+    networks:
+      back:
+        aliases: [card]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "pias-sim", "healthcheck", "--url", "https://127.0.0.1:8090/readyz"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
   worker:
     <<: *sim
     command: ["worker"]
@@ -126,6 +145,7 @@ services:
       PIAS_SOAP_URL: https://pias:8443
       PIAS_ADMIN_URL: https://pias:9443
       PIAS_STRICT_URL: https://serve-strict:8443
+      PIAS_CARD_URL: https://card:8090
       PIAS_PKI_DIR: /pki
       PIAS_PROFILE: ${PIAS_PROFILE:-local-v1}
       PYTHONDONTWRITEBYTECODE: "1"
@@ -133,6 +153,7 @@ services:
       serve: {condition: service_healthy}
       worker: {condition: service_started}
       serve-strict: {condition: service_healthy}
+      card: {condition: service_healthy}
     entrypoint: ["python", "-I", "-m", "pytest"]
 
 networks:

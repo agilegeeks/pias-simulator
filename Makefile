@@ -15,7 +15,7 @@ DEMO  = PIAS_SUBNET=172.31.242.0/24 PIAS_PUBLIC_URL=https://pias:8443 PIAS_ADMIN
 COMMIT := f09d887f896aaa87285a9011eb87fd89a2cb3811
 
 .PHONY: ctl help build devtools blackbox-image contracts-fetch contracts-verify matrix init up down smoke \
-        test test-unit test-contract test-integration test-e2e test-restart demo-mf clean-test
+        test test-unit test-contract test-integration test-e2e test-web test-restart demo-mf clean-test web-build web-image
 
 help: ## Afiseaza comenzile
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/ -/'
@@ -49,8 +49,8 @@ init: build ## Genereaza PKI/secrete sintetice si exporta materialul de client i
 	$(DEV) run --rm --no-deps -v $(CURDIR)/.local/pki:/out init-pki pki export --out /out
 	@echo "Material client in .local/pki (ignorat de git)"
 
-up: build ## Porneste simulatorul (127.0.0.1:8443 SOAP, 127.0.0.1:9443 admin)
-	$(DEV) up -d --wait serve worker
+up: build ## Porneste simulatorul (127.0.0.1:8443 SOAP, :9443 admin si UI, :8090 agent card)
+	$(DEV) up -d --wait serve worker card
 	@echo "SIMULATOR LOCAL · DATE SINTETICE - https://localhost:8443 / https://localhost:9443"
 
 ctl: ## Ruleaza piasctl pe stiva de dezvoltare, de ex. make ctl ARGS="status"
@@ -68,8 +68,17 @@ test-unit: devtools ## Teste unitare Go (cu detectorul de curse)
 test-contract: blackbox-image build ## Teste de contract (T01-T04)
 	scripts/run-suite.sh contract
 
-test-e2e: blackbox-image build ## Teste end-to-end black-box (fara T22)
-	scripts/run-suite.sh e2e
+web-build: ## Construieste interfata (React + TypeScript) in Docker si verifica tipurile
+	docker build -q --target web -t pias-web-build:dev . >/dev/null
+
+web-image: ## Imaginea Playwright (Chromium) pentru T26
+	docker build -q -f web/Dockerfile.e2e -t pias-e2e:dev web >/dev/null
+
+test-web: blackbox-image build web-image ## T26: Playwright ca viewer si operator
+	scripts/test-web.sh
+
+test-e2e: blackbox-image build web-image ## Teste end-to-end: black-box (fara T22) + Playwright (T25, T26)
+	@rc=0; scripts/run-suite.sh e2e || rc=1; scripts/test-web.sh || rc=1; exit $$rc
 
 test-integration: devtools ## Teste de integrare Go cu PostgreSQL efemer
 	scripts/go-integration.sh
@@ -77,7 +86,7 @@ test-integration: devtools ## Teste de integrare Go cu PostgreSQL efemer
 test-restart: blackbox-image build ## T22: repornire serviciu + redactare jurnale
 	scripts/test-restart.sh
 
-test: test-unit test-integration test-contract test-e2e test-restart ## Toate testele
+test: test-unit test-integration test-contract test-e2e test-restart ## Toate testele (inclusiv Playwright)
 
 demo-mf: blackbox-image build ## Demonstratia MVP MF (neinteractiva, retea interna, volume noi)
 	scripts/demo-mf.sh

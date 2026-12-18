@@ -15,7 +15,7 @@ case "$suite" in
 esac
 mkdir -p artifacts
 "${C[@]}" down -v >/dev/null 2>&1
-if ! "${C[@]}" up -d --wait --scale worker=2 serve worker serve-strict; then
+if ! "${C[@]}" up -d --wait --scale worker=2 serve worker serve-strict card; then
   echo "Stiva nu a pornit:"; "${C[@]}" logs --tail 40 serve worker migrate seed init-pki; "${C[@]}" down -v >/dev/null 2>&1; exit 1
 fi
 args=(-q -p no:cacheprovider --junitxml=/work/artifacts/junit-"$suite".xml -rA)

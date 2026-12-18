@@ -6,6 +6,11 @@ services:
       - "127.0.0.1:9443:9443"
     networks:
       front: {}
+  card:
+    ports:
+      - "127.0.0.1:8090:8090"
+    networks:
+      front: {}
 networks:
   front:
     ipam:

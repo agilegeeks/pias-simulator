@@ -146,6 +146,8 @@ type Request struct {
 	PeriodFrom string
 	PeriodTo   string
 	Items      []Item
+	// Deferred holds service IDs kept pending by the virtual card while offline (LOC10).
+	Deferred map[string]bool
 }
 
 type Finding struct {
@@ -176,7 +178,7 @@ var evaluators = map[string]evalFn{
 	"person_state_at_service":       evalPersonState,
 	"enlisted_movement":             evalMovement,
 	"parent_child_consistency":      evalParentChild,
-	"card_unavailable_deferred":     func(*Request, *Item, int, *refdata.Snapshot, *Rule) []hit { return nil },
+	"card_unavailable_deferred":     evalCardDeferred,
 }
 
 // Evaluate returns the findings ordered by element order, then by rule ID.
@@ -212,6 +214,14 @@ func contains(xs []string, v string) bool {
 }
 
 // ---------------------------------------------------------------------------- evaluators
+
+// evalCardDeferred flags services whose card confirmation is pending reconciliation.
+func evalCardDeferred(rq *Request, it *Item, _ int, _ *refdata.Snapshot, _ *Rule) []hit {
+	if it.Kind == "service" && it.AppID != "" && rq.Deferred[it.AppID] {
+		return []hit{{}}
+	}
+	return nil
+}
 
 func evalContractPhysician(rq *Request, it *Item, _ int, snap *refdata.Snapshot, _ *Rule) []hit {
 	if it.Date == "" {

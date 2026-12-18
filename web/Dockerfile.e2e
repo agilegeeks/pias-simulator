@@ -1,0 +1,7 @@
+# Imagine de test pentru T26 (Playwright + Chromium). Versiunea trebuie sa corespunda cu package.json.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json playwright.config.ts ./
+ENTRYPOINT ["npx", "playwright", "test"]

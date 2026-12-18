@@ -45,7 +45,7 @@ care declara `RaportariException` in WSDL.
 `SIM_INVALID_QUANTITY`, `SIM_DATE_OUT_OF_INTERVAL` (LOC05), `SIM_DUPLICATE_SERVICE` (LOC06), `SIM_PERSON_NOT_INSURED`,
 `SIM_PERSON_DECEASED`, `SIM_PERSON_UNKNOWN` (LOC07), `SIM_ALREADY_ENLISTED`, `SIM_NOT_ENLISTED`,
 `SIM_ENLISTED_PERSON_UNKNOWN` (LOC08), `SIM_STENCIL_MISMATCH` (LOC09), `SIM_CONTRACT_NOT_ACTIVE`,
-`SIM_PHYSICIAN_NOT_ACTIVE` (LOC02), `SIM_CARD_OFFLINE_DEFERRED` (LOC10, dezactivata in MVP).
+`SIM_PHYSICIAN_NOT_ACTIVE` (LOC02), `SIM_CARD_OFFLINE_DEFERRED` (LOC10, activa din M4: avertisment, `errorType=0`, serviciul ramane acceptat).
 Configurarea refuza coduri duplicate intre reguli.
 
 ## API administrativ
@@ -56,3 +56,32 @@ Configurarea refuza coduri duplicate intre reguli.
 `SIM_UNKNOWN_SCENARIO` (422), `SIM_UNKNOWN_EDITION` (422), `SIM_ALREADY_PUBLISHED` (409), `SIM_CLOCK_NOT_FROZEN` (409),
 `SIM_BAD_CLOCK` (422), `SIM_REASON_REQUIRED` (422), `SIM_INVALID_TRANSITION` (409), `SIM_DRAIN_TIMEOUT` (504),
 `SIM_NO_ACTIVE_GENERATION` (503), `SIM_PERIOD_OVERLAP` (422), `SIM_RESET_FAILED` (500).
+Din M4: `SIM_CSRF` (403, sesiune UI fara `X-CSRF-Token`/`Origin` corect), `SIM_TOO_MANY_ATTEMPTS` (429, login UI), `SIM_CARD_DISABLED` (503),
+`SIM_EVENT_UNKNOWN` (422), `SIM_READER_UNKNOWN` (404), `SIM_READER_OCCUPIED`, `SIM_READER_EMPTY`, `SIM_READER_CONNECTED`,
+`SIM_CARD_IN_USE`, `SIM_CARD_NOT_BLOCKED` (409), `SIM_CARD_NOT_ISSUED` (422), `SIM_ORIGIN_NOT_DECLARED` (422), `SIM_BAD_REQUEST` (400).
+
+## Agent de card virtual (M4, `api/card.openapi.yaml`)
+
+Coduri locale, stabile; o eroare nu contine niciodata artefact, sesiune sau semnatura reziduala. Raspunsurile poarta `simulated: true`.
+
+| Cod | HTTP | Situatie |
+|---|---|---|
+| `SIM_HOST_FORBIDDEN`, `SIM_ORIGIN_FORBIDDEN` | 403 | `Host` sau `Origin` nedeclarat / lipsa (fara CORS wildcard) |
+| `SIM_PAIRING_INVALID`, `SIM_PAIRING_EXPIRED` | 401 | Token de imperechere lipsa, necunoscut, expirat sau dintr-o generatie veche |
+| `SIM_PAIRING_ORIGIN_MISMATCH` | 403 | Token legat de alta origine |
+| `SIM_PIN_NOT_ACCEPTED` | 400 | Corp cu `pin`/`puk`/`password`: simulatorul nu primeste PIN-uri |
+| `SIM_READER_BUSY` | 409 | Cerere concurenta incompatibila pe acelasi cititor |
+| `SIM_READER_DISCONNECTED` | 503 | Cititor deconectat |
+| `SIM_CARD_ABSENT` | 409 | Niciun card in cititor |
+| `SIM_INSERTION_STALE` | 409 | ID de inserare vechi (cardul a fost scos/reintrodus sau cititorul reconectat) |
+| `SIM_SESSION_INVALID`, `SIM_SESSION_EXPIRED` | 401 | Sesiune necunoscuta/invalidata (scoatere, deconectare, logout, PIN gresit, resetare) sau expirata pe ceasul simulat |
+| `SIM_PIN_WRONG` | 401 | Rezultat PIN gresit din scenariu (`attempts_remaining`) |
+| `SIM_CARD_BLOCKED` | 423 | Card blocat (3 rezultate PIN gresite, configurabil); numai `reset_card` administrativ il deblocheaza |
+| `SIM_CARD_EXPIRED`, `SIM_CARD_INACTIVE` | 409 | Stare card |
+| `SIM_PATIENT_MISMATCH`, `SIM_PHYSICIAN_NOT_ACTIVE` | 422 | Cardul nu apartine pacientului / medicul nu este activ pe un contract la data simulata |
+| `SIM_SERVICE_CONFLICT` | 409 | Acelasi `service_id` cu alt digest/card/pacient/medic |
+| `SIM_CARD_OFFLINE_DEFERRED` | 202 | Fara conectivitate: serviciul ramane local, in asteptare, **fara artefact** |
+| `SIM_RECONCILIATION_REQUIRED` | 409 | Serviciu in asteptare locala: se foloseste reconcilierea explicita |
+| `SIM_NETWORK_UNAVAILABLE`, `SIM_SERVICE_UNKNOWN` | 409, 404 | Reconciliere fara conectivitate / fara serviciu local cu acel ID |
+| `SIM_CARD_UNAVAILABLE` | 503 | Defect `card_action: unavailable` |
+| `SIM_ARTIFACT_UNKNOWN`, `SIM_ARTIFACT_MISMATCH`, `SIM_DIGEST_MISMATCH` | 200 `valid:false` | Rezultatele verificatorului local |

@@ -177,5 +177,6 @@ rules:
     severity: warning
     local_code: SIM_CARD_OFFLINE_DEFERRED
     message: Card simulat indisponibil, serviciu marcat pentru verificare ulterioara
-    enabled: false
-    notes: Dezactivata pana in M4 (cititor virtual); fara efect juridic.
+    enabled: true
+    tests: [T25]
+    notes: Activa din M4. Se aplica serviciilor confirmate offline pe cititorul virtual si aflate in asteptare locala (fara efect juridic).

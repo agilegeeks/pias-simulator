@@ -29,6 +29,9 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	for _, m := range regexp.MustCompile(`mux\.HandleFunc\("GET (/[^"]+)"`).FindAllStringSubmatch(string(src), -1) {
 		routes["GET "+m[1]] = true
 	}
+	for _, m := range regexp.MustCompile(`mux\.HandleFunc\("(POST|DELETE) (/[^"]+)"`).FindAllStringSubmatch(string(src), -1) {
+		routes[m[1]+" "+m[2]] = true
+	}
 	raw, err := os.ReadFile(filepath.Join(root, "api", "admin.openapi.yaml"))
 	if err != nil {
 		t.Fatal(err)

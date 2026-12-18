@@ -32,7 +32,7 @@ var phaseEffects = map[string][]string{
 	PhaseWorker:         {"defer", "temp_failure", "stop_worker"},
 	PhaseBeforeResponse: {"soap_fault", "truncated_xml", "unknown_code", "insured_state_error"},
 	PhaseDuringDownload: {"corrupt_zip", "wrong_length", "interrupt"},
-	PhaseCardAction:     {"reader_disconnected", "card_removed", "pin_wrong", "unavailable"},
+	PhaseCardAction:     {"reader_disconnected", "card_removed", "pin_wrong", "unavailable", "latency"},
 }
 
 type Match struct {

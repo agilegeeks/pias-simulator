@@ -72,7 +72,7 @@ reporneste, iar un alt worker preia lease-ul expirat. Se pot rula mai multi work
 ## Defecte reproductibile
 
 Faze: `before_dispatch`, `before_commit`, `after_commit_before_headers`, `worker_before_publish`, `before_response`,
-`during_download` (`card_action` este doar stocata; M4). Bugetul `max_hits` se consuma printr-un `UPDATE ... RETURNING` atomic, independent
+`during_download` (`card_action` actioneaza in agentul de card din M4: `reader_disconnected`, `card_removed`, `pin_wrong`, `unavailable`, `latency`). Bugetul `max_hits` se consuma printr-un `UPDATE ... RETURNING` atomic, independent
 de tranzactia de domeniu. Armare: `piasctl fault arm --file fixtures/faults/drop-after-commit.json`. Exemple in `fixtures/faults/`.
 
 ## Depanare
@@ -82,3 +82,32 @@ de tranzactia de domeniu. Armare: `piasctl fault arm --file fixtures/faults/drop
 * Certificat respins de client: foloseste `--cacert .local/pki/ca.pem`; serverul are SAN `localhost`, `pias`, `serve`, `127.0.0.1`.
   Pentru alte nume adauga `PIAS_EXTRA_SAN=host1,10.0.0.5 make init` (regenereaza doar daca stergi `pki`; `pias-sim pki init --rotate`).
 * `readyz` cere DB, migrari si generatie activa: `curl --cacert .local/pki/ca.pem https://localhost:9443/readyz`.
+
+## Interfata operatorului si cititorul virtual (M4)
+
+* **UI**: `https://localhost:9443/ui/` (React + TypeScript, in romana, servita static de procesul administrativ; construita in
+  `make build` prin stagiul `web` al `Dockerfile`, cu `npm ci` pe `package-lock.json`). La autentificare se lipeste unul dintre tokenurile
+  `admin_operator_token` / `admin_viewer_token` (din `.local/pki` dupa `make init`); tokenul este verificat o singura data si nu se pastreaza.
+  Sesiunea este un cookie `pias_ui` (`Secure`, `HttpOnly`, `SameSite=Strict`, 8 ore, configurabil prin `PIAS_UI_SESSION_TTL`); orice mutatie
+  din UI trimite `X-CSRF-Token` (tinut doar in memorie) si `Origin` identic cu gazda, altfel `403 SIM_CSRF`. Rolul `viewer` nu poate modifica
+  nimic nici prin API. Credentialele SOAP nu deschid accesul administrativ.
+* **Agent de card**: `pias-sim card` (serviciul Compose `card`), `https://localhost:8090` (`PIAS_CARD_URL`), doar pe loopback in
+  dezvoltare. Protocol local al proiectului, documentat in `api/card.openapi.yaml`; **nu** este UM-CEAS si nu foloseste adrese oficiale.
+  Accesul aplicatiei cere `Origin` si `Host` declarate (`PIAS_CARD_ALLOWED_ORIGINS`, `PIAS_CARD_ALLOWED_HOSTS`) si un token scurt de
+  imperechere legat de origine, emis de operator (`POST /api/v1/card/pairings` sau ecranul Cititor virtual). Controlul operatorului
+  (evenimente pe cititor) este separat de accesul aplicatiei.
+* **Cititor si carduri**: doua cititoare (`reader-1`, `reader-2`) si cinci carduri sintetice emise (`CARD-P01` EHC activ, `CARD-P02` CEI activ,
+  `CARD-P03` EHC activ, `CARD-P05` EHC expirat, `CARD-P07` CEI inactiv). Un card neemis nu poate fi inserat. Evenimente (`piasctl reader event`
+  sau `POST /api/v1/readers/{id}/events`): `insert`, `remove`, `pin_ok`, `pin_wrong`, `disconnect`, `connect`, `block`, `reset_card`,
+  `network_loss`, `network_return`. Nu exista niciun PIN real: rezultatul PIN este un eveniment de scenariu; dupa 3 rezultate gresite
+  (`PIAS_CARD_MAX_WRONG_PIN`) cardul se blocheaza si numai `reset_card` il deblocheaza. Sesiunea de card expira pe ceasul simulat
+  (`PIAS_CARD_SESSION_TTL`, implicit 5 min).
+* **Defecte `card_action`**: efecte `reader_disconnected`, `card_removed`, `pin_wrong`, `unavailable` si `latency` (fereastra de semnare);
+  se aplica intre verificarea si finalizarea operatiei, deci o scoatere a cardului in timpul semnarii nu poate produce niciun artefact.
+* **Offline**: cu `network_loss`, `sign-service` intoarce `202 SIM_CARD_OFFLINE_DEFERRED` si pastreaza serviciul local; `reconcile` il
+  transforma o singura data intr-un artefact (replay = acelasi artefact). Pana atunci regula `LOC10` marcheaza serviciul cu un avertisment
+  la prevalidare. Artefactele sunt valori opace de test (`simulated=true`), legate de `generation_id, insertion_id, card_alias, service_id,
+  digest`, si nu imita semnaturi de productie.
+* **Teste**: `make test-integration` (automatul de stari al cardului pe PostgreSQL), `make test-e2e` (black-box T25 + Playwright T26) sau
+  `make test-web` doar pentru Playwright. Chromium din imaginea Playwright nu are CA-ul local in magazinul de incredere, deci testele UI
+  ruleaza cu `ignoreHTTPSErrors` numai pe reteaua interna Compose; aceasta setare nu exista in simulator.

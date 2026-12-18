@@ -9,5 +9,5 @@ for _ in $(seq 1 60); do docker exec "$PG" pg_isready -U pias -d pias >/dev/null
 sleep 2
 docker run --rm --network "container:$PG" -v "$PWD":/src -v pias-gomod:/go/pkg/mod -v pias-gocache:/root/.cache/go-build -w /src \
   -e PIAS_TEST_DSN="postgres://pias:itpass@127.0.0.1:5432/pias?sslmode=disable" pias-devtools:dev \
-  sh -c 'go test -race -count=1 -p 1 -v ./internal/reports/ ./internal/store/ ./internal/scenarios/ 2>&1' | tee artifacts/go-integration.log | grep -E "^(=== RUN|--- |PASS|FAIL|ok|panic)" | grep -v "=== RUN"
+  sh -c 'go test -race -count=1 -p 1 -v ./internal/reports/ ./internal/store/ ./internal/scenarios/ ./internal/card/ 2>&1' | tee artifacts/go-integration.log | grep -E "^(=== RUN|--- |PASS|FAIL|ok|panic)" | grep -v "=== RUN"
 exit "${PIPESTATUS[0]}"

@@ -163,7 +163,32 @@ func build(ctx context.Context, tx pgx.Tx, gen int64, name string, cfg *config.C
 			}
 		}
 	}
+	if err := buildCards(ctx, tx, gen); err != nil {
+		return err
+	}
 	return buildCatalogues(ctx, tx, gen, cfg)
+}
+
+// buildCards seeds the synthetic cards and the two virtual readers (M4). A card that is
+// not listed here was never issued and cannot be inserted.
+func buildCards(ctx context.Context, tx pgx.Tx, gen int64) error {
+	for _, c := range []struct{ alias, kind, state, person string }{
+		{"CARD-P01", "EHC", "active", "P01"},
+		{"CARD-P02", "CEI", "active", "P02"},
+		{"CARD-P03", "EHC", "active", "P03"},
+		{"CARD-P05", "EHC", "expired", "P05"},
+		{"CARD-P07", "CEI", "inactive", "P07"},
+	} {
+		if _, err := tx.Exec(ctx, `INSERT INTO card_cards (generation_id,alias,kind,state,person_alias) VALUES ($1,$2,$3,$4,$5)`, gen, c.alias, c.kind, c.state, c.person); err != nil {
+			return err
+		}
+	}
+	for _, r := range []struct{ id, label string }{{"reader-1", "Cititor virtual 1"}, {"reader-2", "Cititor virtual 2"}} {
+		if _, err := tx.Exec(ctx, `INSERT INTO card_readers (generation_id,id,label) VALUES ($1,$2,$3)`, gen, r.id, r.label); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type svcRow struct{ code, name, desc, from, to string }
@@ -294,7 +319,7 @@ func Cleanup(ctx context.Context, st *store.Store) error {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	tables := []string{"fault_hits", "fault_rules", "download_grants", "report_items", "report_outcomes", "report_attempts", "report_jobs", "reports", "artifacts",
+	tables := []string{"card_pairings", "card_local_services", "card_artifacts", "card_sessions", "card_insertions", "card_readers", "card_cards", "fault_hits", "fault_rules", "download_grants", "report_items", "report_outcomes", "report_attempts", "report_jobs", "reports", "artifacts",
 		"validation_findings", "validation_runs", "sessions", "enrollments", "person_categories", "insurance_periods", "persons", "contract_physicians", "physicians",
 		"contracts", "service_packages", "catalogue_items", "catalogue_versions", "principals", "providers", "reference_versions", "scenario_clock"}
 	for _, id := range ids {

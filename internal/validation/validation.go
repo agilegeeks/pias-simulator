@@ -134,6 +134,9 @@ func (v *Validator) Validate(ctx context.Context, sess *auth.Session, trace, op,
 	if fault != nil {
 		return nil, nil, fault
 	}
+	if rq.Deferred, err = v.deferredServices(ctx, sess.GenID); err != nil {
+		return nil, nil, soap.ServerFault("SIM_INTERNAL", "eroare interna")
+	}
 	rs := v.Rules()
 	findings := rs.Evaluate(rq, snap)
 
@@ -424,4 +427,22 @@ func RuleIDs(fs []rules.Finding) []string {
 		}
 	}
 	return out
+}
+
+// deferredServices lists the service IDs the virtual card kept pending while offline (LOC10).
+func (v *Validator) deferredServices(ctx context.Context, gen int64) (map[string]bool, error) {
+	rows, err := v.St.Pool.Query(ctx, `SELECT service_id FROM card_local_services WHERE generation_id=$1 AND status='pending_reconciliation'`, gen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
 }

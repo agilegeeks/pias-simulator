@@ -3,3 +3,6 @@
 artifacts
 web/node_modules
 tests/blackbox/__pycache__
+web/dist
+web/test-results
+web/playwright-report

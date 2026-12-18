@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/agilegeeks/pias-simulator/internal/admin"
+	"github.com/agilegeeks/pias-simulator/internal/card"
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/contracts"
 	"github.com/agilegeeks/pias-simulator/internal/faults"
@@ -32,7 +33,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/validation"
 )
 
-var version = "0.3.0-mvp-mf"
+var version = "0.4.0-m4"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -45,6 +46,8 @@ func main() {
 		err = cmdServe()
 	case "worker":
 		err = cmdWorker()
+	case "card":
+		err = cmdCard()
 	case "migrate":
 		err = cmdMigrate()
 	case "seed":
@@ -67,7 +70,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "utilizare: pias-sim {serve|worker|migrate|seed|pki|contracts|healthcheck|version}")
+	fmt.Fprintln(os.Stderr, "utilizare: pias-sim {serve|worker|card|migrate|seed|pki|contracts|healthcheck|version}")
 	os.Exit(2)
 }
 
@@ -361,7 +364,7 @@ func cmdServe() error {
 		Reports:   &reports.Service{St: rt.st, Cfg: cfg, Reg: rt.reg, Rules: rt.ruleSet, CA: pool},
 	})
 	ad := &admin.Admin{Cfg: cfg, St: rt.st, Reg: rt.reg, Faults: fe, Metrics: mx, Log: rt.log, RuleSet: rt.ruleSet, Matrix: matrix,
-		Operator: operator, Viewer: viewer, Version: version, Commit: rt.manifest.Commit}
+		Card: newCardService(rt, fe), Operator: operator, Viewer: viewer, Version: version, Commit: rt.manifest.Commit}
 
 	tlsSOAP, err := gw.TLSConfig()
 	if err != nil {
@@ -426,4 +429,46 @@ func cmdWorker() error {
 	w.Run(ctx)
 	rt.log.Info("worker oprit controlat", "worker_id", id)
 	return nil
+}
+
+func newCardService(rt *runtime, fe *faults.Engine) *card.Service {
+	cfg := rt.cfg
+	return &card.Service{St: rt.st, Faults: fe, Log: rt.log, Cfg: card.Config{
+		SessionTTL: cfg.CardSessionTTL, MaxWrongPIN: cfg.CardMaxWrongPIN, PairingTTL: cfg.CardPairingTTL,
+		AllowedOrigins: cfg.CardAllowedOrigins, AllowedHosts: cfg.CardAllowedHosts, Location: cfg.Location,
+	}}
+}
+
+// cmdCard runs the virtual card agent (spec 13): a local project protocol on :8090.
+func cmdCard() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	rt, err := bootstrap(ctx, false)
+	if err != nil {
+		return err
+	}
+	defer rt.st.Close()
+	cfg := rt.cfg
+	cert, err := tls.LoadX509KeyPair(filepath.Join(cfg.KeyDir, "server.pem"), filepath.Join(cfg.KeyDir, "server-key.pem"))
+	if err != nil {
+		return err
+	}
+	fe := &faults.Engine{St: rt.st, MaxLatency: cfg.Limits.MaxFaultLatency}
+	svc := newCardService(rt, fe)
+	srv := &http.Server{Addr: cfg.CardListen, Handler: svc.Handler(), TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+		ReadHeaderTimeout: cfg.Limits.ReadHeaderTimeout, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second,
+		ErrorLog: slog.NewLogLogger(rt.log.Handler(), slog.LevelWarn)}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServeTLS("", "") }()
+	rt.log.Info("agent card pornit", "banner", admin.Banner, "listen", cfg.CardListen, "origins", len(cfg.CardAllowedOrigins), "protocol", "local-project-v1")
+	select {
+	case <-ctx.Done():
+	case err := <-errc:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	}
+	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(sctx)
 }

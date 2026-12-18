@@ -56,6 +56,16 @@ type Config struct {
 	SOAPListen  string
 	AdminListen string
 
+	// M4: virtual card agent and operator UI.
+	CardListen         string
+	CardAllowedOrigins []string
+	CardAllowedHosts   []string
+	CardSessionTTL     time.Duration // simulated time
+	CardPairingTTL     time.Duration // real time
+	CardMaxWrongPIN    int
+	WebDir             string
+	UISessionTTL       time.Duration
+
 	LeaseDuration time.Duration
 	LeaseRenew    time.Duration
 	WorkerPoll    time.Duration
@@ -119,6 +129,8 @@ func Load() (*Config, error) {
 		FixturesDir:     env("PIAS_FIXTURES_DIR", "/opt/pias/fixtures"),
 		SOAPListen:      env("PIAS_SOAP_LISTEN", ":8443"),
 		AdminListen:     env("PIAS_ADMIN_LISTEN", ":9443"),
+		CardListen:      env("PIAS_CARD_LISTEN", ":8090"),
+		WebDir:          env("PIAS_WEB_DIR", "/opt/pias/web"),
 		MaxAttempts:     4,
 		RetryBackoff:    []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second},
 	}
@@ -171,6 +183,20 @@ func Load() (*Config, error) {
 			*o.dst = n
 		}
 	}
+	c.CardAllowedOrigins = splitCSV(env("PIAS_CARD_ALLOWED_ORIGINS", "https://localhost:3000"))
+	c.CardAllowedHosts = splitCSV(env("PIAS_CARD_ALLOWED_HOSTS", "localhost:8090,127.0.0.1:8090,card:8090"))
+	if c.CardSessionTTL, err = envDur("PIAS_CARD_SESSION_TTL", 5*time.Minute); err != nil {
+		return nil, err
+	}
+	if c.CardPairingTTL, err = envDur("PIAS_CARD_PAIRING_TTL", 10*time.Minute); err != nil {
+		return nil, err
+	}
+	if c.UISessionTTL, err = envDur("PIAS_UI_SESSION_TTL", 8*time.Hour); err != nil {
+		return nil, err
+	}
+	if c.CardMaxWrongPIN, err = envInt("PIAS_CARD_MAX_WRONG_PIN", 3); err != nil {
+		return nil, err
+	}
 	if c.AckReceived, err = envInt("PIAS_ACK_RECEIVED", 1); err != nil {
 		return nil, err
 	}
@@ -199,7 +225,31 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("%s: %w", kv[0], err)
 		}
 	}
+	if c.CardMaxWrongPIN < 1 || c.CardMaxWrongPIN > 10 {
+		return fmt.Errorf("PIAS_CARD_MAX_WRONG_PIN trebuie sa fie intre 1 si 10")
+	}
+	if c.CardSessionTTL <= 0 || c.CardPairingTTL <= 0 {
+		return fmt.Errorf("duratele cardului trebuie sa fie pozitive")
+	}
+	for _, o := range c.CardAllowedOrigins {
+		if err := RequireLocalURL(o); err != nil {
+			return fmt.Errorf("PIAS_CARD_ALLOWED_ORIGINS (%s): %w", o, err)
+		}
+		if o == "*" || strings.Contains(o, "*") {
+			return fmt.Errorf("PIAS_CARD_ALLOWED_ORIGINS: wildcard interzis")
+		}
+	}
 	return nil
+}
+
+func splitCSV(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // RequireLocalURL rejects any URL that could point outside the local test environment:

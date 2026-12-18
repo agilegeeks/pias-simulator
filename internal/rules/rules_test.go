@@ -69,8 +69,29 @@ func TestRuleFileParsesAndCodesAreUnique(t *testing.T) {
 	if !strings.HasPrefix(s.Version, "mf-rules-") || len(s.Rules) < 10 {
 		t.Fatalf("set neasteptat: %s, %d reguli", s.Version, len(s.Rules))
 	}
-	if s.Get("LOC10") == nil || s.Get("LOC10").Enabled {
-		t.Error("LOC10 trebuie sa existe si sa fie dezactivata")
+	if s.Get("LOC10") == nil || !s.Get("LOC10").Enabled {
+		t.Error("LOC10 trebuie sa existe si sa fie activa din M4")
+	}
+}
+
+func s0(t *testing.T) *Set { return loadSet(t) }
+
+func TestLOC10FlagsOnlyDeferredServices(t *testing.T) {
+	loc10 := s0(t).Get("LOC10")
+	s, err := Parse([]byte("rules:\n  - id: LOC10\n    version: 1\n    source: SCENARIO\n    source_ref: r\n    evaluator: " + loc10.Evaluator + "\n    scope: [MF_PREVALIDATION]\n    severity: " + loc10.Severity + "\n    local_code: " + loc10.LocalCode + "\n    message: m\n    enabled: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq := &Request{Scope: "MF_PREVALIDATION", Deferred: map[string]bool{"A1": true},
+		Items: []Item{{Kind: "service", AppID: "A1", Path: "/request/service[1]"}, {Kind: "service", AppID: "A2", Path: "/request/service[2]"}}}
+	var got []Finding
+	for _, f := range s.Evaluate(rq, nil) {
+		if f.RuleID == "LOC10" {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].AppID != "A1" || got[0].LocalCode != "SIM_CARD_OFFLINE_DEFERRED" || got[0].Severity != "warning" {
+		t.Fatalf("LOC10: %+v", got)
 	}
 }
 

@@ -1,18 +1,20 @@
 openapi: 3.1.0
 info:
   title: PIAS Simulator - API administrativ
-  version: 0.3.0-mvp-mf
+  version: 0.4.0-m4
   description: |
     SIMULATOR LOCAL · DATE SINTETICE. Serverul ruleaza doar local, pe loopback/retea interna Compose;
     nu este un serviciu PIAS/CNAS si nu atinge sisteme reale.
 
-    * Autentificare: `Authorization: Bearer <token>`; roluri `operator` (citire + modificare) si `viewer` (doar citire).
+    * Autentificare: `Authorization: Bearer <token>` (CLI) sau cookie de sesiune UI `pias_ui` (`Secure`, `HttpOnly`,
+      `SameSite=Strict`) obtinut prin `POST /api/v1/session`; cu cookie, orice modificare cere si antetul
+      `X-CSRF-Token` si `Origin` identic cu gazda. Roluri `operator` (citire + modificare) si `viewer` (doar citire).
     * Orice modificare cere `Idempotency-Key` (replay identic -> acelasi raspuns, `Idempotent-Replay: true`;
       aceeasi cheie cu alt corp -> 409). Modificarile de stare cer `If-Match: "gen-N"` (generatia activa);
       resetarea foloseste `expected_generation` in corp.
     * Listele intorc `{items, next_cursor}`; parametrii necunoscuti produc 400.
     * Erori: `{code, message, details, trace_id}`; codurile `SIM_*` sunt locale (docs/local-codes.md).
-    * Rutele pentru cititor/CEAS (M4) si prescriptie (M6) raspund 501 `SIM_NOT_IN_SCOPE`.
+    * Cititorul virtual si agentul de card (M4) sunt descrise in `card.openapi.yaml`; prescriptia (M6) raspunde 501 `SIM_NOT_IN_SCOPE`.
 servers:
   - url: https://localhost:9443
 security:
@@ -47,7 +49,7 @@ components:
           type: object
           required: [type]
           properties:
-            type: {type: string, enum: [http_503, session_expired, latency, service_unavailable, rollback_abort, close_connection, defer, temp_failure, stop_worker, soap_fault, truncated_xml, unknown_code, insured_state_error, corrupt_zip, wrong_length, interrupt]}
+            type: {type: string, enum: [http_503, session_expired, latency, service_unavailable, rollback_abort, close_connection, defer, temp_failure, stop_worker, soap_fault, truncated_xml, unknown_code, insured_state_error, corrupt_zip, wrong_length, interrupt, reader_disconnected, card_removed, pin_wrong, unavailable]}
             status: {type: integer, minimum: 400, maximum: 599}
             latency_ms: {type: integer, minimum: 0}
             seconds: {type: integer, minimum: 0, maximum: 3600}
@@ -142,8 +144,37 @@ paths:
   /api/v1/rules: {get: {summary: Regulile si versiunea setului, responses: {'200': {description: ok}}}}
   /api/v1/rules/{id}:
     get: {summary: O regula cu sursa si proveniența, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: ok}, '404': {$ref: '#/components/responses/Err'}}}
+  /api/v1/readers:
+    get: {summary: 'Cititoarele virtuale, cardurile sintetice emise si tipurile de eveniment', responses: {'200': {description: ok}}}
+  /api/v1/readers/{id}:
+    get: {summary: 'Un cititor virtual cu serviciile locale in asteptare', parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {description: ok}, '404': {$ref: '#/components/responses/Err'}}}
   /api/v1/readers/{id}/events:
-    post: {summary: Cititor virtual (M4, nelivrat), parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'501': {$ref: '#/components/responses/Err'}}}
+    post:
+      summary: 'Eveniment al operatorului pe cititor: insert, remove, pin_ok, pin_wrong, disconnect, connect, block, reset_card, network_loss, network_return'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [type], properties: {type: {type: string, enum: [insert, remove, pin_ok, pin_wrong, disconnect, connect, block, reset_card, network_loss, network_return]}, card_alias: {type: string}}}}}
+      responses: {'200': {description: starea noua a cititorului}, '409': {$ref: '#/components/responses/Err'}, '412': {$ref: '#/components/responses/Err'}, '422': {$ref: '#/components/responses/Err'}}
+  /api/v1/card/pairings:
+    get: {summary: 'Imperecherile emise (fara token) si originile declarate', responses: {'200': {description: ok}}}
+    post:
+      summary: 'Emite un token scurt de imperechere legat de o origine declarata (afisat o singura data)'
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [origin], properties: {origin: {type: string}}}}}
+      responses: {'201': {description: token emis}, '422': {$ref: '#/components/responses/Err'}}
+  /api/v1/session:
+    post:
+      security: []
+      summary: 'Autentificare UI: verifica tokenul lipit o singura data si seteaza cookie-ul de sesiune (Secure, HttpOnly, SameSite=Strict); intoarce valoarea CSRF'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}}}}}
+      responses: {'201': {description: sesiune creata}, '401': {$ref: '#/components/responses/Err'}, '429': {$ref: '#/components/responses/Err'}}
+    get: {summary: 'Rolul si valoarea CSRF ale sesiunii curente', responses: {'200': {description: ok}, '401': {$ref: '#/components/responses/Err'}}}
+    delete: {summary: 'Incheie sesiunea UI (cere X-CSRF-Token)', responses: {'204': {description: incheiata}, '403': {$ref: '#/components/responses/Err'}}}
   /api/v1/prescriptions: {get: {summary: Prescriptie electronica (M6, nelivrat), responses: {'501': {$ref: '#/components/responses/Err'}}}}
   /api/v1/prescriptions/{id}:
     get: {summary: Prescriptie electronica (M6, nelivrat), parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'501': {$ref: '#/components/responses/Err'}}}

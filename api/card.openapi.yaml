@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: PIAS Simulator - protocol local al agentului de card virtual
+  version: 0.4.0-m4
+  description: |
+    SIMULATOR LOCAL · DATE SINTETICE. Acesta este un **protocol local al proiectului**, nu serviciul
+    UM-CEAS si nu un API oficial. Agentul virtual ruleaza fara DLL proprietar, hardware sau Windows; un
+    viitor adaptor Windows poate implementa acelasi protocol prin SDK-ul oficial (referinta S5, eCard SDK
+    2.0.0.4 pentru .NET Framework 4.8, de reverificat la momentul implementarii hardware).
+
+    * Adresa implicita `https://localhost:8090` (`PIAS_CARD_URL`), certificat local; ruleaza cu `pias-sim card`.
+    * Acces: orice cerere cere `Origin` declarat (`PIAS_CARD_ALLOWED_ORIGINS`), `Host` declarat
+      (`PIAS_CARD_ALLOWED_HOSTS`) si `Authorization: Bearer <token de imperechere>` emis de operator prin
+      `POST /api/v1/card/pairings`, legat de acea origine si valabil scurt. Nu exista CORS wildcard; preflight-ul
+      raspunde doar pentru origini declarate, cu originea exacta.
+    * **Nu exista PIN real.** Corpurile care contin `pin`, `puk`, `password` sau similar sunt respinse cu
+      `SIM_PIN_NOT_ACCEPTED`. Rezultatul PIN provine din scenariu (evenimentele `pin_ok` / `pin_wrong`).
+    * Nu exista un endpoint generic de semnare: `sign-service` confirma un singur serviciu si leaga artefactul de
+      `generation_id, insertion_id, card_alias, service_id, digest`; raspunsurile poarta `simulated: true`.
+    * Erori: `{code, message, trace_id, simulated, details}`; codurile `SIM_*` sunt stabile (docs/local-codes.md);
+      o eroare nu contine niciodata artefact sau semnatura reziduala.
+    * Starile cititorului: `disconnected | empty | inserted | authenticated`. Starile cardului:
+      `active | blocked | expired | inactive`. Fiecare inserare are un ID nou; scoaterea, resetarea,
+      deconectarea si expirarea sesiunii o invalideaza. ID-ul se reverifica la finalul semnarii.
+    * Un singur utilizator per cititor: cereri concurente incompatibile primesc `409 SIM_READER_BUSY`.
+servers:
+  - url: https://localhost:8090
+security:
+  - pairing: []
+components:
+  securitySchemes:
+    pairing: {type: http, scheme: bearer, description: Token de imperechere legat de origine}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, trace_id]
+      properties: {code: {type: string}, message: {type: string}, trace_id: {type: string}, simulated: {type: boolean}, details: {type: object}}
+    Authenticate:
+      type: object
+      required: [insertion_id, context]
+      additionalProperties: false
+      properties:
+        insertion_id: {type: string, pattern: '^ins-[0-9a-f]{16}$'}
+        context: {type: string, maxLength: 64, description: 'Eticheta liber alcatuita a contextului aplicatiei (fara date personale)'}
+    SignService:
+      type: object
+      required: [session, insertion_id, service_id, patient_alias, physician_stencil, digest]
+      additionalProperties: false
+      properties:
+        session: {type: string}
+        insertion_id: {type: string}
+        service_id: {type: string, pattern: '^[A-Za-z0-9._-]{1,64}$'}
+        patient_alias: {type: string}
+        physician_stencil: {type: string}
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hexazecimal al serviciului}
+    Artifact:
+      type: object
+      properties:
+        simulated: {type: boolean, const: true}
+        artifact: {type: string, description: Valoare opaca, exclusiv de test}
+        generation_id: {type: integer}
+        insertion_id: {type: string}
+        card_alias: {type: string}
+        service_id: {type: string}
+        digest: {type: string}
+        issued_at: {type: string}
+        via: {type: string, enum: [online, reconciliation]}
+        replayed: {type: boolean}
+  responses:
+    Err: {description: Eroare, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+paths:
+  /livez: {get: {security: [], summary: Proces viu, responses: {'200': {description: ok}}}}
+  /readyz: {get: {security: [], summary: Generatie activa disponibila, responses: {'200': {description: pregatit}, '503': {description: nepregatit}}}}
+  /v1/readers:
+    get: {summary: 'ID, capabilitati, conectivitate si prezenta', responses: {'200': {description: ok}, '401': {$ref: '#/components/responses/Err'}, '403': {$ref: '#/components/responses/Err'}}}
+  /v1/readers/{id}/card:
+    get:
+      summary: 'Stare, alias sintetic, tip EHC sau CEI, generatie de inserare'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses: {'200': {description: ok}, '404': {$ref: '#/components/responses/Err'}}
+  /v1/readers/{id}/pending:
+    get:
+      summary: 'Servicii confirmate offline, in asteptare locala'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses: {'200': {description: ok}}
+  /v1/readers/{id}/authenticate:
+    post:
+      summary: 'Primeste ID-ul de inserare si contextul; rezultatul PIN provine din scenariu; succesul emite o sesiune opaca de test'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Authenticate'}}}}
+      responses:
+        '200': {description: sesiune emisa}
+        '401': {description: 'SIM_PIN_WRONG (cu attempts_remaining)'}
+        '409': {description: 'SIM_READER_BUSY, SIM_CARD_ABSENT, SIM_INSERTION_STALE, SIM_CARD_EXPIRED, SIM_CARD_INACTIVE'}
+        '423': {description: 'SIM_CARD_BLOCKED (necesita resetare administrativa de test)'}
+        '503': {description: 'SIM_READER_DISCONNECTED, SIM_CARD_UNAVAILABLE'}
+  /v1/readers/{id}/sign-service:
+    post:
+      summary: 'Verifica sesiunea, cardul, medicul, pacientul, ID-ul si digestul; intoarce artefact exclusiv de test (200) sau serviciu local in asteptare cand conectivitatea lipseste (202)'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SignService'}}}}
+      responses:
+        '200': {description: artefact de test, content: {application/json: {schema: {$ref: '#/components/schemas/Artifact'}}}}
+        '202': {description: 'SIM_CARD_OFFLINE_DEFERRED: serviciul ramane local, fara artefact, pana la reconciliere explicita'}
+        '401': {description: 'SIM_SESSION_INVALID, SIM_SESSION_EXPIRED, SIM_PIN_WRONG'}
+        '409': {description: 'SIM_READER_BUSY, SIM_CARD_ABSENT, SIM_INSERTION_STALE, SIM_SERVICE_CONFLICT, SIM_RECONCILIATION_REQUIRED'}
+        '422': {description: 'SIM_PATIENT_MISMATCH, SIM_PHYSICIAN_NOT_ACTIVE'}
+        '423': {description: SIM_CARD_BLOCKED}
+        '503': {description: 'SIM_READER_DISCONNECTED, SIM_CARD_UNAVAILABLE'}
+  /v1/readers/{id}/logout:
+    post:
+      summary: 'Anuleaza sesiunea fara a scoate cardul'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [session, insertion_id], additionalProperties: false, properties: {session: {type: string}, insertion_id: {type: string}}}}}}
+      responses: {'200': {description: sesiune incheiata}, '401': {$ref: '#/components/responses/Err'}}
+  /v1/readers/{id}/reconcile:
+    post:
+      summary: 'Reconciliere explicita a unui serviciu local in asteptare, o singura data (fara dubluri); cere conectivitate'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [service_id], additionalProperties: false, properties: {service_id: {type: string}}}}}}
+      responses: {'200': {description: artefact de test, content: {application/json: {schema: {$ref: '#/components/schemas/Artifact'}}}}, '404': {$ref: '#/components/responses/Err'}, '409': {description: SIM_NETWORK_UNAVAILABLE}}
+  /v1/artifacts/verify:
+    post:
+      summary: 'Verificatorul local: accepta exclusiv valori produse de setul curent pentru acelasi serviciu si digest'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [artifact, service_id, digest], additionalProperties: false, properties: {artifact: {type: string}, service_id: {type: string}, digest: {type: string}}}}}}
+      responses: {'200': {description: '{valid: bool, reason?}'}}

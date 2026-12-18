@@ -42,7 +42,9 @@ func usage() error {
   fault arm --file F.json | fault list | fault disarm <id>
   clock advance <secunde>
   jobs drain [--timeout 20s]
-  report list [--file-name N]`)
+  report list [--file-name N]
+  reader list | reader show <id> | reader event <id> <tip> [--card ALIAS]
+    tipuri: insert remove pin_ok pin_wrong disconnect connect block reset_card network_loss network_return`)
 }
 
 func run(args []string) error {
@@ -162,6 +164,34 @@ func run(args []string) error {
 			return err
 		}
 		return c.mutate("POST", "/api/v1/jobs/drain?timeout="+url.QueryEscape(*to), map[string]any{})
+	case "reader":
+		if err := sub(2); err != nil {
+			return err
+		}
+		switch rest[1] {
+		case "list":
+			return c.show("GET", "/api/v1/readers", nil, nil)
+		case "show":
+			if err := sub(3); err != nil {
+				return err
+			}
+			return c.show("GET", "/api/v1/readers/"+url.PathEscape(rest[2]), nil, nil)
+		case "event":
+			if err := sub(4); err != nil {
+				return err
+			}
+			fs := flag.NewFlagSet("event", flag.ContinueOnError)
+			cardAlias := fs.String("card", "", "alias card sintetic (insert, block, reset_card)")
+			if err := fs.Parse(rest[4:]); err != nil {
+				return err
+			}
+			body := map[string]any{"type": rest[3]}
+			if *cardAlias != "" {
+				body["card_alias"] = *cardAlias
+			}
+			return c.mutate("POST", "/api/v1/readers/"+url.PathEscape(rest[2])+"/events", body)
+		}
+		return usage()
 	case "report":
 		if err := sub(2); err != nil || rest[1] != "list" {
 			return usage()

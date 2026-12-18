@@ -21,6 +21,9 @@ PKI = Path(os.environ.get("PIAS_PKI_DIR", "/pki"))
 SOAP_URL = os.environ.get("PIAS_SOAP_URL", "https://pias:8443")
 ADMIN_URL = os.environ.get("PIAS_ADMIN_URL", "https://pias:9443")
 STRICT_URL = os.environ.get("PIAS_STRICT_URL", "https://serve-strict:8443")
+CARD_URL = os.environ.get("PIAS_CARD_URL", "https://card:8090")
+CARD_ORIGIN = "https://localhost:3000"
+CARD_ORIGIN_2 = "https://localhost:3001"
 CONTRACTS = Path(os.environ.get("PIAS_CONTRACTS", "/work/contracts"))
 FIXTURES = Path(os.environ.get("PIAS_FIXTURES", "/work/fixtures"))
 AUTH_HEADER = "OSCP_RESPONSE"
@@ -313,6 +316,59 @@ class Admin:
 
     def reports(self, **q):
         return self.get("/api/v1/reports", **q).json()["items"]
+
+    def event(self, reader, typ, card=None):
+        body = {"type": typ}
+        if card:
+            body["card_alias"] = card
+        return self.mutate("POST", "/api/v1/readers/%s/events" % reader, body)
+
+    def reader(self, reader="reader-1"):
+        r = self.get("/api/v1/readers/" + reader)
+        assert r.status_code == 200, r.text
+        return r.json()["reader"]
+
+    def pairing(self, origin=None):
+        r = self.mutate("POST", "/api/v1/card/pairings", {"origin": origin or CARD_ORIGIN})
+        assert r.status_code == 201, r.text
+        return r.json()["token"]
+
+
+class Card:
+    """Client independent pentru protocolul local al agentului de card (api/card.openapi.yaml)."""
+
+    def __init__(self, admin, origin=None, token="__new__", host=None):
+        self.origin = CARD_ORIGIN if origin is None else origin
+        if token == "__new__":
+            token = admin.pairing(self.origin)
+        headers = {}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        if self.origin:
+            headers["Origin"] = self.origin
+        if host:
+            headers["Host"] = host
+        self.http = httpx.Client(verify=ssl_context(), timeout=30.0, headers=headers)
+
+    def close(self):
+        self.http.close()
+
+    def get(self, path):
+        return self.http.get(CARD_URL + path)
+
+    def post(self, path, body):
+        return self.http.post(CARD_URL + path, json=body)
+
+    def authenticate(self, insertion_id, reader="reader-1", context="test"):
+        return self.post("/v1/readers/%s/authenticate" % reader, {"insertion_id": insertion_id, "context": context})
+
+    def sign(self, session, insertion_id, service_id, patient="P01", physician="SIM001", digest=None, reader="reader-1"):
+        return self.post("/v1/readers/%s/sign-service" % reader, {
+            "session": session, "insertion_id": insertion_id, "service_id": service_id, "patient_alias": patient,
+            "physician_stencil": physician, "digest": digest or hashlib.sha256(service_id.encode()).hexdigest()})
+
+    def card(self, reader="reader-1"):
+        return self.get("/v1/readers/%s/card" % reader)
 
 
 # ----------------------------------------------------------------------------- helpers M3
