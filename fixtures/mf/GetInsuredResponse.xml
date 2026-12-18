@@ -1,0 +1,5 @@
+<insuredResponse xmlns="http://www.cnas.ro/siui/2.0">
+  <insured pid="0000000000001" cid="00000000000000000001" state="1">
+    <categories><category code="SIM" validFrom="2026-01-01"/></categories>
+  </insured>
+</insuredResponse>

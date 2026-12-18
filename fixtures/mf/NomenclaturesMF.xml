@@ -1,0 +1,5 @@
+<Catalogues xmlns="http://www.cnas.ro/siui/2.0" issueDate="2026-12-01T00:00:00+02:00">
+  <MedicalServices>
+    <MedicalService code="S01" name="Consultație simulată" validFrom="2026-01-01"/>
+  </MedicalServices>
+</Catalogues>

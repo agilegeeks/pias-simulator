@@ -1,0 +1,16 @@
+<provider xmlns="http://www.cnas.ro/siui/2.0" code="SIM-A" uic="99000001"
+          name="Clinica SIM A" issueDate="2026-12-18T10:00:00+02:00">
+  <addresses/>
+  <contracts>
+    <contract contractNo="C001" contractDate="2025-12-10" validFrom="2026-01-01"
+              validTo="2026-12-31" orgUnitCode="SIMCAS" companyCode="SIM-A" categoryCode="MF"/>
+  </contracts>
+  <employees/>
+  <physicians>
+    <physician stencil="SIM001">
+      <enlisteds>
+        <enlisted pid="0000000000001" cid="00000000000000000001" firstName="Test" lastName="Unu" birthDate="1990-01-01" gender="1"/>
+      </enlisteds>
+    </physician>
+  </physicians>
+</provider>

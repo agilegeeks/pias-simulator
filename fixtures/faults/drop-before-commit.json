@@ -1,0 +1,2 @@
+{"id": "drop-before-commit", "phase": "before_commit", "match": {"service": "SiuiWS", "operation": "sendReport"},
+ "effect": {"type": "rollback_abort"}, "max_hits": 1}

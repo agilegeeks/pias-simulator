@@ -1,0 +1,110 @@
+package contracts
+
+import (
+	"fmt"
+	"sort"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Entry is one row of contracts/compatibility.yaml (spec 2.1). Status values:
+// unsupported, implemented, contract_tested, sandbox_observed, divergent.
+type Entry struct {
+	Service        string   `yaml:"service" json:"service"`
+	Operation      string   `yaml:"operation" json:"operation"`
+	Variant        string   `yaml:"variant" json:"variant"`
+	SourcePath     string   `yaml:"source_path" json:"source_path"`
+	SourceRevision string   `yaml:"source_revision" json:"source_revision"`
+	Evidence       string   `yaml:"evidence" json:"evidence"`
+	Status         string   `yaml:"status" json:"status"`
+	Profile        string   `yaml:"profile" json:"profile"`
+	Tests          []string `yaml:"tests" json:"tests"`
+	Limitations    string   `yaml:"limitations" json:"limitations"`
+	Gaps           []string `yaml:"gaps,omitempty" json:"gaps,omitempty"`
+	Milestone      string   `yaml:"milestone,omitempty" json:"milestone,omitempty"`
+}
+
+var ValidStatus = map[string]bool{"unsupported": true, "implemented": true, "contract_tested": true, "sandbox_observed": true, "divergent": true}
+
+type delivered struct {
+	svc, op, variant, wsdl, evidence, status, limits string
+	tests                                            []string
+	gaps                                             []string
+}
+
+// deliveredEntries lists the MF operations and variants of M0-M3. A status is raised to
+// contract_tested only when its tests are green in tests/blackbox (docs/implementation-status.md).
+func deliveredEntries(tested map[string]bool) []delivered {
+	st := func(id string) string {
+		if tested[id] {
+			return "contract_tested"
+		}
+		return "implemented"
+	}
+	return []delivered{
+		{"SiuiInsuredWS", "getInsured", "pid", "wsdl/SiuiInsuredWS.wsdl", "SCHEMA+DOCUMENTED (WSDL, GetInsuredResponse.xsd, S2 2.1.2)", st("MF01"), "Subset: stari 0..3 si -1 injectat; categorii la data cererii", []string{"T05", "T06", "T04"}, []string{"D08"}},
+		{"SiuiInsuredWS", "getInsuredByCID", "cid", "wsdl/SiuiInsuredWS.wsdl", "SCHEMA+DOCUMENTED (WSDL, GetInsuredResponse.xsd)", st("MF02"), "Subset ca getInsured; echivalenta semantica verificata cu MF01", []string{"T05", "T06", "T04"}, []string{"D08"}},
+		{"SiuiWS", "getCatalogues", "MF/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (NomenclaturesMF.xsd)", st("MF03"), "Doar partnerCategory=MF; D02 pe local-v1", []string{"T07", "T24"}, []string{"D02"}},
+		{"SiuiWS", "getProviderInfo", "MF/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (PersonalizedFileMF.xsd)", st("MF04"), "Lista = inscrieri active la stop; fara exhaustivitate garantata (D06)", []string{"T08", "T09"}, []string{"D06"}},
+		{"SiuiWS", "getProviderInfoForPhysician", "MF/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (PersonalizedFileMF.xsd)", st("MF05"), "Filtrare pe parafa titularului; lista goala distincta de refuz", []string{"T08", "T09"}, []string{"D06"}},
+		{"SiuiValidateWS", "validateEnlisted", "RQ_MF_ENLISTED", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (PrimaryCareEnlisted*.xsd)", st("MF06"), "Numai enlisted/operations; celelalte subtipuri refuzate explicit", []string{"T12", "T24"}, []string{"D05", "D07"}},
+		{"SiuiValidateWS", "validateReport", "RQ_MF_ENLISTED", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (PrimaryCareEnlisted*.xsd)", st("MF07-ENL"), "Aceeasi cale semantica ca validateEnlisted", []string{"T12"}, []string{"D05", "D07"}},
+		{"SiuiValidateWS", "validateReport", "RQ_MF_SERVICES", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (PrimaryCareServices*.xsd)", st("MF07-SRV"), "Numai service general; immunization/pregnancy refuzate explicit", []string{"T11", "T24"}, []string{"D05", "D07"}},
+		{"SiuiWS", "sendReport", "MF/CMS+ZIP+Base64", "wsdl/SiuiWS.wsdl", "SCHEMA+DOCUMENTED (ImportPhysicianReport.xsd, S1 cap. 5.5)", st("MF08"), "Un membru .xml cu CMS atasat (D04); cod int local 1/0 (D01)", []string{"T13", "T14", "T15", "T16", "T17", "T20"}, []string{"D01", "D04"}},
+		{"SiuiWS", "getReportFeedback", "MF/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (FeedbackPhysicianReport.xsd)", st("MF09"), "D02 pentru necunoscut/in lucru; state boolean (D05)", []string{"T10", "T14", "T17"}, []string{"D02", "D05"}},
+	}
+}
+
+// BuildMatrix produces the full matrix: delivered variants + every other WSDL operation
+// marked unsupported (never answered with a fake success).
+func BuildMatrix(w *WSDL, revision string, tested map[string]bool) []Entry {
+	var out []Entry
+	have := map[string]bool{}
+	for _, d := range deliveredEntries(tested) {
+		have[d.svc+"/"+d.op] = true
+		prof := "local-v1,schema-strict"
+		out = append(out, Entry{Service: d.svc, Operation: d.op, Variant: d.variant, SourcePath: d.wsdl, SourceRevision: revision, Evidence: d.evidence,
+			Status: d.status, Profile: prof, Tests: d.tests, Limitations: d.limits, Gaps: d.gaps, Milestone: "M0-M3"})
+	}
+	for _, s := range Services {
+		ops := append([]string(nil), w.Ops[s]...)
+		sort.Strings(ops)
+		for _, op := range ops {
+			if have[s+"/"+op] {
+				continue
+			}
+			ms := "outside v1"
+			switch {
+			case s == "EPrescriptionWS" || op == "generatePrescriptionSeries" || op == "getPrescriptionSeriesInfo" || op == "validatePrescription":
+				ms = "M6"
+			}
+			out = append(out, Entry{Service: s, Operation: op, Variant: "*", SourcePath: "wsdl/" + s + ".wsdl", SourceRevision: revision,
+				Evidence: "SCHEMA (existenta in WSDL)", Status: "unsupported", Profile: "local-v1,schema-strict", Tests: []string{"T24"},
+				Limitations: "Raspunde Fault Client SIM_UNSUPPORTED_OPERATION", Milestone: ms})
+		}
+	}
+	return out
+}
+
+func MarshalMatrix(es []Entry) ([]byte, error) {
+	b, err := yaml.Marshal(map[string]any{"entries": es})
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte("# Generated by `pias-sim contracts matrix`; edit tools in internal/contracts/compat.go.\n"), b...), nil
+}
+
+func ParseMatrix(b []byte) ([]Entry, error) {
+	var doc struct {
+		Entries []Entry `yaml:"entries"`
+	}
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	for _, e := range doc.Entries {
+		if !ValidStatus[e.Status] {
+			return nil, fmt.Errorf("status invalid %q la %s.%s", e.Status, e.Service, e.Operation)
+		}
+	}
+	return doc.Entries, nil
+}

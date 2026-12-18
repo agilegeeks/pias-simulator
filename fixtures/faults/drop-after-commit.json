@@ -1,0 +1,2 @@
+{"id": "drop-after-commit", "phase": "after_commit_before_headers", "match": {"service": "SiuiWS", "operation": "sendReport"},
+ "effect": {"type": "close_connection"}, "max_hits": 1}

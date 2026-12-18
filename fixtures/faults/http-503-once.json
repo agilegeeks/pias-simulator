@@ -1,0 +1,2 @@
+{"id": "http-503-once", "phase": "before_dispatch", "match": {"service": "SiuiInsuredWS", "operation": "getInsured"},
+ "effect": {"type": "http_503", "status": 503}, "max_hits": 1}

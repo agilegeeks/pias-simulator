@@ -1,0 +1,6 @@
+<response xmlns="http://www.cnas.ro/siui/2.0" validationDate="2026-12-18T10:00:00+02:00" state="2">
+  <service AppID="A1" state="1"/>
+  <service AppID="A2" state="0">
+    <errors><error code="SIM_UNKNOWN_SERVICE" errorType="1">Cod inexistent în catalogul SIM</error></errors>
+  </service>
+</response>

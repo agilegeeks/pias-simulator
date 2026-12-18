@@ -1,0 +1,2 @@
+{"id": "corrupt-download", "phase": "during_download", "match": {"service": "downloads"},
+ "effect": {"type": "corrupt_zip"}, "max_hits": 1}

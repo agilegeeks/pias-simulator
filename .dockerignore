@@ -1,0 +1,5 @@
+.git
+.local
+artifacts
+web/node_modules
+tests/blackbox/__pycache__

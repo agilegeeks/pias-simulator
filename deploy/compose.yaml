@@ -1,0 +1,147 @@
+# PIAS Simulator - SIMULATOR LOCAL / DATE SINTETICE.
+# Reteaua `back` este interna (fara iesire spre exterior). Portul public pe 127.0.0.1
+# se adauga doar prin deploy/compose.dev.yaml.
+name: ${COMPOSE_PROJECT_NAME:-pias}
+
+x-sim: &sim
+  image: pias-sim:dev
+  pull_policy: never
+  networks: [back]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - pki:/run/pias-pki
+  tmpfs: [/tmp]
+  environment: &simenv
+    PIAS_PUBLIC_URL: ${PIAS_PUBLIC_URL:-https://localhost:8443}
+    PIAS_ADMIN_URL: ${PIAS_ADMIN_URL:-https://localhost:9443}
+    PIAS_PROFILE: ${PIAS_PROFILE:-local-v1}
+    PIAS_CLOCK_MODE: ${PIAS_CLOCK_MODE:-frozen}
+    PIAS_SCENARIO: ${PIAS_SCENARIO:-mf-baseline}
+
+services:
+  init-pki:
+    <<: *sim
+    user: "0:0"
+    read_only: false
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    command: ["pki", "init"]
+    environment:
+      <<: *simenv
+      PIAS_EXTRA_SAN: ${PIAS_EXTRA_SAN:-}
+    restart: "no"
+
+  db:
+    image: postgres:18
+    pull_policy: never
+    networks: [back]
+    environment:
+      POSTGRES_USER: pias
+      POSTGRES_DB: pias
+      POSTGRES_PASSWORD_FILE: /run/pias-pki/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - pki:/run/pias-pki:ro
+    depends_on:
+      init-pki: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pias -d pias"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *sim
+    command: ["migrate"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  seed:
+    <<: *sim
+    command: ["seed"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+
+  serve:
+    <<: *sim
+    command: ["serve"]
+    networks:
+      back:
+        aliases: [pias]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "pias-sim", "healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  worker:
+    <<: *sim
+    command: ["worker"]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    # stop_worker (injectare defect) iese cu cod 86; supervizorul il reporneste.
+    restart: unless-stopped
+
+  # Instanta cu profilul schema-strict (D02/T24), pe aceeasi baza de date.
+  serve-strict:
+    <<: *sim
+    profiles: [test]
+    command: ["serve"]
+    environment:
+      <<: *simenv
+      PIAS_PROFILE: schema-strict
+      PIAS_PUBLIC_URL: https://serve-strict:8443
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "pias-sim", "healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+
+  blackbox:
+    image: pias-blackbox:dev
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    networks: [back]
+    working_dir: /work
+    volumes:
+      - pki:/pki:ro
+      - ../tests/blackbox:/work/tests/blackbox:ro
+      - ../fixtures:/work/fixtures:ro
+      - ../contracts:/work/contracts:ro
+      - ../docs:/work/docs:ro
+      - ../tools:/work/tools:ro
+      - ../artifacts:/work/artifacts
+    tmpfs: [/tmp]
+    environment:
+      PIAS_SOAP_URL: https://pias:8443
+      PIAS_ADMIN_URL: https://pias:9443
+      PIAS_STRICT_URL: https://serve-strict:8443
+      PIAS_PKI_DIR: /pki
+      PIAS_PROFILE: ${PIAS_PROFILE:-local-v1}
+      PYTHONDONTWRITEBYTECODE: "1"
+    depends_on:
+      serve: {condition: service_healthy}
+      worker: {condition: service_started}
+      serve-strict: {condition: service_healthy}
+    entrypoint: ["python", "-I", "-m", "pytest"]
+
+networks:
+  back:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PIAS_SUBNET:-172.31.240.0/24}
+
+volumes:
+  pki:
+  pgdata:

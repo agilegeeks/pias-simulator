@@ -1,0 +1,145 @@
+{
+  "repository": "https://github.com/portal-pias/specificatii",
+  "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+  "hash_algorithm": "sha256",
+  "spec_version_note": "Manual general si anexa 006 indica 3.7.35 din 29.10.2026 (vezi docs/compatibility-gaps.md)",
+  "license": "MIT (contracts/sources/LICENSE, copyright portal-siui)",
+  "artifacts": [
+    {
+      "path": "wsdl/SiuiWS.wsdl",
+      "sha256": "b03de78d13b900e94969958dc0e0984b06f43181f1d458046635c9a47b952668",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/wsdl/SiuiWS.wsdl",
+      "kind": "wsdl",
+      "dependencies": []
+    },
+    {
+      "path": "wsdl/SiuiInsuredWS.wsdl",
+      "sha256": "6536f7fa35654e993305fd2ce1fa2ccc1a6a6c995f5f53f1dc261903de178aed",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/wsdl/SiuiInsuredWS.wsdl",
+      "kind": "wsdl",
+      "dependencies": []
+    },
+    {
+      "path": "wsdl/SiuiValidateWS.wsdl",
+      "sha256": "acfec274d48e41a5b940b07fa82744a2a2e4636ccf0b07420a1bde091c37e518",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/wsdl/SiuiValidateWS.wsdl",
+      "kind": "wsdl",
+      "dependencies": []
+    },
+    {
+      "path": "wsdl/EPrescriptionWS.wsdl",
+      "sha256": "17d3fbe0044baf3e23f2560e258663f700cf8f977e040004b5bd6fc736dddc5d",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/wsdl/EPrescriptionWS.wsdl",
+      "kind": "wsdl",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/validare/GetInsuredResponse.xsd",
+      "sha256": "70b855ab7a2503486574d8b44fe7809a9a2413d3f1b68835ed04a55506c9b3ea",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/GetInsuredResponse.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/validare/PrimaryCareEnlistedValidateRequest.xsd",
+      "sha256": "a3ad6a365961482478ef587d91ad2a8cd2ce0e0c4357538e2f97a88d6f6ed9b2",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PrimaryCareEnlistedValidateRequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/PrimaryCareEnlistedValidateResponse.xsd",
+      "sha256": "a178a702f86e05a5acb239593b85b0912eb21fc8f218a96ddbc32ed8e4e71443",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PrimaryCareEnlistedValidateResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/PrimaryCareServicesValidateRequest.xsd",
+      "sha256": "3befaa17f62afd9f7f88d567c72514f4fa0623565e30f003bf4e1fc404454042",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PrimaryCareServicesValidateRequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/PrimaryCareServicesValidateResponse.xsd",
+      "sha256": "7e17356522840d7f7b73dff77701a456edc2ed4032f7318fa8e2903835f2b0dc",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PrimaryCareServicesValidateResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/raportare/ImportPhysicianReport.xsd",
+      "sha256": "8f3e81d0e6dd9cad48dcaf696aed3cb1666cfda55e558a9cc0f72fe4cf98b0b1",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/ImportPhysicianReport.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/FeedbackPhysicianReport.xsd",
+      "sha256": "cf33e2cd4f9efd29fa41ceb164f8dcd05a185b8477d0be48dc200a5a4321701b",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/FeedbackPhysicianReport.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/PersonalizedFileMF.xsd",
+      "sha256": "60be41bd9db04da8c33e4f39ff836cac250ea7ce0ab885c923540a38dffadb4e",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/PersonalizedFileMF.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/raportare/NomenclaturesMF.xsd",
+      "sha256": "55eb7303aeaeee39b8b6dd545e85da6e61d293eac39dfee7fa6698e140576f2d",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/raportare/NomenclaturesMF.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/validare/CommonReportingTypes.xsd",
+      "sha256": "976bad562183591b57de016a56c9bc0c1d17d395587ea4bdf4cf8b00c452a6e9",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/CommonReportingTypes.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "pdf/Specificatie Interfatare PIAS - Aplicatii_de_Raportare_pentru_Furnizori.pdf",
+      "sha256": "6a67377e79946c616324986e76bda35fbfda945a9aec782894233594e2790a65",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Aplicatii_de_Raportare_pentru_Furnizori.pdf",
+      "kind": "pdf",
+      "dependencies": []
+    },
+    {
+      "path": "pdf/Specificatie Interfatare PIAS - Anexa 006 - Descriere_Structura_MediciFamilie.pdf",
+      "sha256": "9a91c7cd0815e5c55acbd18cb2f132eac747bef02f25c231be7478ac24bf005c",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20006%20-%20Descriere_Structura_MediciFamilie.pdf",
+      "kind": "pdf",
+      "dependencies": []
+    }
+  ]
+}

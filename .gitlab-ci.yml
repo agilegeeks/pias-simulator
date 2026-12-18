@@ -1,0 +1,71 @@
+# CI pentru PIAS Simulator (SIMULATOR LOCAL · DATE SINTETICE).
+# Necesita un runner cu Docker + Compose v2 (docker executor cu socket sau shell). Nu cere privilegii suplimentare
+# instantei de simulare; retelele de test sunt interne si cu subretele explicite.
+stages: [lint, unit, contracts, integration, e2e, demo]
+
+default:
+  tags: [docker]
+  interruptible: true
+
+variables:
+  DOCKER_BUILDKIT: "1"
+  COMPOSE_PROGRESS: quiet
+
+lint:
+  stage: lint
+  script:
+    - make devtools
+    - docker run --rm -v "$CI_PROJECT_DIR":/src -w /src pias-devtools:dev sh -c 'test -z "$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; } && go vet ./...'
+
+unit:
+  stage: unit
+  script:
+    - make test-unit
+
+contract-sources:
+  stage: contracts
+  # Offline: nu descarca nimic. Surse verificate din repository (contracts/sources).
+  script:
+    - make contracts-verify
+    - make test-contract
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [artifacts/junit-contract.xml]
+    reports:
+      junit: artifacts/junit-contract.xml
+
+integration:
+  stage: integration
+  script:
+    - make test-integration
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [artifacts/go-integration.log]
+
+e2e:
+  stage: e2e
+  script:
+    - make test-e2e
+    - make test-restart
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [artifacts/junit-e2e.xml, artifacts/junit-restart.xml]
+    reports:
+      junit: [artifacts/junit-e2e.xml, artifacts/junit-restart.xml]
+
+demo-mf:
+  stage: demo
+  script:
+    - make demo-mf
+    - python3 -c "import json;d=json.load(open('artifacts/demo-mf.json'));print(json.dumps(d,indent=1))"
+  artifacts:
+    when: always
+    expire_in: 14 days
+    # doar rezumatul redactat; niciun certificat privat, secret sau arhiva cu date
+    paths: [artifacts/demo-mf.json]
+
+# Dezactivat implicit: calibrarea cu mediul autorizat nu face parte din CI (spec. 17.2).
+# Etapele UI / Playwright (M4+) se adauga cand exista sursele corespunzatoare.

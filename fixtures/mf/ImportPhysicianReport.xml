@@ -1,0 +1,12 @@
+<report xmlns="http://www.cnas.ro/siui/2.0" AppID="R001" AppKey="AgileGeeks.Asterion"
+        rapDate="2026-12-18" startFrom="2026-12-01" endTo="2026-12-31">
+  <physician stencil="SIM001" contractNo="C001" fiscalCode="99000001">
+    <capita/>
+    <services>
+      <service AppID="A1" pid="0000000000001" cid="00000000000000000001"
+           code="S01" packCode="BASE" date="2026-12-10" stencil="SIM001" quantity="1"/>
+      <service AppID="A2" pid="0000000000001" cid="00000000000000000001"
+           code="S99" packCode="BASE" date="2026-12-10" stencil="SIM001" quantity="1"/>
+    </services>
+  </physician>
+</report>

@@ -1,0 +1,12 @@
+<report xmlns="http://www.cnas.ro/siui/2.0" AppID="R001"
+        rapDate="2026-12-18" startFrom="2026-12-01" endTo="2026-12-31">
+  <physician stencil="SIM001" contractNo="C001" fiscalCode="99000001">
+    <capita/>
+    <services>
+      <service AppID="A1" state="true"/>
+      <service AppID="A2" state="false">
+        <errors><error code="SIM_UNKNOWN_SERVICE" errorType="1">Cod inexistent în catalogul SIM</error></errors>
+      </service>
+    </services>
+  </physician>
+</report>

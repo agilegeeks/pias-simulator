@@ -1,0 +1,2 @@
+{"id": "insured-state-error", "phase": "before_response", "match": {"service": "SiuiInsuredWS", "operation": "getInsured"},
+ "effect": {"type": "insured_state_error"}, "max_hits": 1}

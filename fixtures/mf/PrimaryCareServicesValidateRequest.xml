@@ -1,0 +1,8 @@
+<request xmlns="http://www.cnas.ro/siui/2.0" AppKey="AgileGeeks.Asterion"
+         providerCode="99000001" providerName="Clinica SIM A" insuranceHouse="SIMCAS"
+         contractNo="C001" contractType="MF" reportDate="2026-12-10" reportType="MF" stencil="SIM001">
+  <service AppID="A1" pid="0000000000001" cid="00000000000000000001"
+           code="S01" packCode="BASE" date="2026-12-10" stencil="SIM001" quantity="1"/>
+  <service AppID="A2" pid="0000000000001" cid="00000000000000000001"
+           code="S99" packCode="BASE" date="2026-12-10" stencil="SIM001" quantity="1"/>
+</request>

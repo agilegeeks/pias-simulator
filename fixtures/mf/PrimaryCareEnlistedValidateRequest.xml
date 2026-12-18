@@ -1,0 +1,9 @@
+<request xmlns="http://www.cnas.ro/siui/2.0" AppKey="AgileGeeks.Asterion"
+         providerCode="99000001" providerName="Clinica SIM A" insuranceHouse="SIMCAS"
+         contractNo="C001" contractType="MF" reportDate="2026-12-10" reportType="MF" stencil="SIM001">
+  <enlisted AppID="E1" pid="0000000000001" cid="00000000000000000001" firstName="Test" lastName="Unu" birthDate="1990-01-01" gender="1">
+    <operations>
+      <operation AppID="O1" moveType="3" date="2026-12-10" event="SIM"/>
+    </operations>
+  </enlisted>
+</request>

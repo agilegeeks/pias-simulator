@@ -1,0 +1,2 @@
+{"id": "worker-stop", "phase": "worker_before_publish", "match": {"service": "worker", "operation": "processReport"},
+ "effect": {"type": "stop_worker"}, "max_hits": 1}

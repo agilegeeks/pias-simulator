@@ -1,0 +1,5 @@
+<response xmlns="http://www.cnas.ro/siui/2.0" validationDate="2026-12-18T10:00:00+02:00" state="1">
+  <enlisted AppID="E1" state="1">
+    <operations><operation AppID="O1" state="1"/></operations>
+  </enlisted>
+</response>

@@ -1,0 +1,2 @@
+{"id": "worker-temp-failure-x3", "phase": "worker_before_publish", "match": {"service": "worker", "operation": "processReport"},
+ "effect": {"type": "temp_failure"}, "max_hits": 3}

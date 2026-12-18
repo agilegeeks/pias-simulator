@@ -1,0 +1,181 @@
+# Declarative MF policy. Every rule maps to a compiled evaluator; nothing here executes
+# code or reaches external data. source is one of SCHEMA, DOCUMENTED, OBSERVED, INFERRED,
+# SCENARIO. At project start no behaviour is OBSERVED.
+# Codes SIM_* are local to the simulator and never claimed as CNAS codes.
+rules:
+  - id: XML01
+    version: 1
+    source: SCHEMA
+    source_ref: "xsd/validare + xsd/raportare (fisier si cale in jurnalul administrativ)"
+    evaluator: card_unavailable_deferred
+    scope: [MF_INGEST]
+    severity: structural
+    local_code: SIM_XSD_INVALID
+    message: Documentul nu respecta schema rutei
+    enabled: true
+    tests: [T01, T11, T13]
+    notes: Aplicat de gateway inainte de motor; inregistrat aici pentru trasabilitate.
+  - id: DOC01
+    version: 1
+    source: DOCUMENTED
+    source_ref: "S1 cap. 5.5"
+    evaluator: card_unavailable_deferred
+    scope: [MF_INGEST]
+    severity: structural
+    local_code: SIM_DOC_NAME_MISMATCH
+    message: Numele, prefixul sau raportul nu corespund unui singur contract MF
+    enabled: true
+    tests: [T13]
+    notes: Aplicat la ingestie (refuz sincron).
+  - id: LOC01
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/isolation-v1"
+    evaluator: card_unavailable_deferred
+    scope: [ACCESS]
+    severity: structural
+    local_code: SIM_ACCESS_DENIED
+    message: Identitatea din sesiune nu corespunde furnizorului
+    enabled: true
+    tests: [T03, T09]
+    notes: Aplicat de gateway (izolare pe furnizor).
+  - id: LOC02
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/mf/contract-physician-v1"
+    evaluator: contract_physician_active
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_CONTRACT_NOT_ACTIVE
+    message: Contractul nu este activ in ziua serviciului
+    enabled: true
+    variants:
+      contract:
+        local_code: SIM_CONTRACT_NOT_ACTIVE
+        message: Contractul nu este activ in ziua serviciului
+      physician:
+        local_code: SIM_PHYSICIAN_NOT_ACTIVE
+        message: Medicul nu este activ pe contract in ziua serviciului
+    tests: [T11, T14]
+  - id: LOC03
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/mf/catalogue-v1"
+    evaluator: active_service_in_package
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_UNKNOWN_SERVICE
+    message: Cod inexistent în catalogul SIM
+    enabled: true
+    variants:
+      inactive:
+        local_code: SIM_SERVICE_NOT_ACTIVE
+        message: Codul nu are o versiune activa in ziua serviciului
+      package:
+        local_code: SIM_PACKAGE_NOT_ALLOWED
+        message: Pachetul nu este permis pentru acest cod in ziua serviciului
+    tests: [T11, T14]
+  - id: LOC04
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/catalogue-ambiguity-v1"
+    evaluator: single_applicable_version
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_AMBIGUOUS_CATALOGUE
+    message: Mai multe versiuni la fel de aplicabile in catalog (eroare de configurare)
+    enabled: true
+    tests: [unit]
+  - id: LOC05
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/mf/quantity-interval-v1"
+    evaluator: positive_quantity_in_interval
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_INVALID_QUANTITY
+    message: Cantitatea trebuie sa fie pozitiva
+    enabled: true
+    variants:
+      quantity:
+        local_code: SIM_INVALID_QUANTITY
+        message: Cantitatea trebuie sa fie pozitiva
+      interval:
+        local_code: SIM_DATE_OUT_OF_INTERVAL
+        message: Data serviciului este in afara intervalului raportat
+    tests: [unit]
+  - id: LOC06
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/duplicate-v1"
+    evaluator: duplicate_key
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: warning
+    local_code: SIM_DUPLICATE_SERVICE
+    message: Serviciu dublat pe aceeasi cheie (persoana, cod, data, medic)
+    enabled: true
+    tests: [unit]
+  - id: LOC07
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/person-state-v1"
+    evaluator: person_state_at_service
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: warning
+    local_code: SIM_PERSON_NOT_INSURED
+    message: Persoana nu este asigurata la data serviciului
+    enabled: true
+    variants:
+      unknown:
+        local_code: SIM_PERSON_UNKNOWN
+        message: Persoana nu exista in setul sintetic
+      uninsured:
+        local_code: SIM_PERSON_NOT_INSURED
+        message: Persoana nu este asigurata la data serviciului
+      deceased:
+        local_code: SIM_PERSON_DECEASED
+        message: Persoana este decedata la data serviciului
+    tests: [unit]
+  - id: LOC08
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/mf/enlisted-movement-v1"
+    evaluator: enlisted_movement
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_NOT_ENLISTED
+    message: Iesire sau modificare fara inscriere activa
+    enabled: true
+    variants:
+      already:
+        local_code: SIM_ALREADY_ENLISTED
+        message: Persoana este deja inscrisa activ pe contract
+      not_enlisted:
+        local_code: SIM_NOT_ENLISTED
+        message: Iesire sau modificare fara inscriere activa
+      unknown_person:
+        local_code: SIM_ENLISTED_PERSON_UNKNOWN
+        message: Persoana nu exista in setul sintetic
+    tests: [T12]
+  - id: LOC09
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/parent-child-v1"
+    evaluator: parent_child_consistency
+    scope: [MF_PREVALIDATION, MF_PERIODIC]
+    severity: error
+    local_code: SIM_STENCIL_MISMATCH
+    message: Parafa serviciului difera de parafa raportata de parinte
+    enabled: true
+    tests: [T12]
+  - id: LOC10
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/mf/card-offline-v1"
+    evaluator: card_unavailable_deferred
+    scope: [MF_PREVALIDATION]
+    severity: warning
+    local_code: SIM_CARD_OFFLINE_DEFERRED
+    message: Card simulat indisponibil, serviciu marcat pentru verificare ulterioara
+    enabled: false
+    notes: Dezactivata pana in M4 (cititor virtual); fara efect juridic.
