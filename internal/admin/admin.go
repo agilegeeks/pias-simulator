@@ -156,12 +156,10 @@ func (a *Admin) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/session", a.sessionLogout)
 	mux.Handle("GET /ui/", a.uiHandler())
 	mux.Handle("GET /{$}", http.RedirectHandler("/ui/", http.StatusFound))
-	read("/api/v1/prescriptions", func(*http.Request, string) (int, any, *apiErr) {
-		return 0, nil, bad(501, "SIM_NOT_IN_SCOPE", "Prescrierea electronica apartine etapei M6 (nelivrata in acest MVP)")
-	})
-	read("/api/v1/prescriptions/{id}", func(*http.Request, string) (int, any, *apiErr) {
-		return 0, nil, bad(501, "SIM_NOT_IN_SCOPE", "Prescrierea electronica apartine etapei M6 (nelivrata in acest MVP)")
-	})
+	read("/api/v1/prescriptions", a.prescriptionsList)
+	read("/api/v1/prescriptions/{id}", a.prescriptionGet)
+	read("/api/v1/rx/series", a.rxSeriesList)
+	mut("POST", "/api/v1/prescriptions/{id}/share", true, a.prescriptionShare)
 	return mux
 }
 
@@ -265,7 +263,9 @@ var allowedParams = map[string]map[string]bool{
 	"/api/v1/persons/{alias}": {"at": true}, "/api/v1/persons": {"at": true, "limit": true, "cursor": true},
 	"/api/v1/reports":    {"state": true, "file_name": true, "provider": true, "from": true, "to": true, "limit": true, "cursor": true, "result": true},
 	"/api/v1/requests":   {"service": true, "operation": true, "trace_id": true, "outcome": true, "fault_id": true, "from": true, "to": true, "limit": true, "cursor": true},
-	"/api/v1/jobs/drain": {"timeout": true}, "/api/v1/faults": {"limit": true, "cursor": true}, "/api/v1/rules": {"source": true, "scope": true},
+	"/api/v1/jobs/drain":    {"timeout": true}, "/api/v1/faults": {"limit": true, "cursor": true}, "/api/v1/rules": {"source": true, "scope": true},
+	"/api/v1/prescriptions": {"state": true, "provider": true, "series": true, "limit": true, "cursor": true},
+	"/api/v1/rx/series":     {"provider": true},
 }
 
 func checkParams(r *http.Request) *apiErr {

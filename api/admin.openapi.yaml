@@ -73,7 +73,7 @@ paths:
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [scenario, expected_generation], properties: {scenario: {type: string, enum: [mf-baseline, mf-physician-ended, mf-empty-list, clin-reca-baseline]}, expected_generation: {type: integer}}}}}
+        content: {application/json: {schema: {type: object, required: [scenario, expected_generation], properties: {scenario: {type: string, enum: [mf-baseline, mf-physician-ended, mf-empty-list, clin-reca-baseline, sipe-baseline]}, expected_generation: {type: integer}}}}}
       responses: {'201': {description: generatie noua}, '412': {$ref: '#/components/responses/Err'}, '422': {$ref: '#/components/responses/Err'}}
   /api/v1/clock:
     get: {summary: Ceasul scenariului, responses: {'200': {description: ok}}}
@@ -175,6 +175,31 @@ paths:
       responses: {'201': {description: sesiune creata}, '401': {$ref: '#/components/responses/Err'}, '429': {$ref: '#/components/responses/Err'}}
     get: {summary: 'Rolul si valoarea CSRF ale sesiunii curente', responses: {'200': {description: ok}, '401': {$ref: '#/components/responses/Err'}}}
     delete: {summary: 'Incheie sesiunea UI (cere X-CSRF-Token)', responses: {'204': {description: incheiata}, '403': {$ref: '#/components/responses/Err'}}}
-  /api/v1/prescriptions: {get: {summary: Prescriptie electronica (M6, nelivrat), responses: {'501': {$ref: '#/components/responses/Err'}}}}
+  /api/v1/prescriptions:
+    get:
+      summary: 'Retete electronice sintetice (M6) din generatia activa; filtre state, provider, series; cursor = deplasament'
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [prescribed, cancelled, dispensed_fixture]}}
+        - {name: provider, in: query, schema: {type: string}}
+        - {name: series, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses: {'200': {description: pagina de retete}, '400': {$ref: '#/components/responses/Err'}}
   /api/v1/prescriptions/{id}:
-    get: {summary: Prescriptie electronica (M6, nelivrat), parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'501': {$ref: '#/components/responses/Err'}}}
+    get:
+      summary: 'Reteta: stare, document normalizat (fara payload brut), istoric sintetic de evenimente, farmacii asociate'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      responses: {'200': {description: reteta}, '404': {$ref: '#/components/responses/Err'}}
+  /api/v1/prescriptions/{id}/share:
+    post:
+      summary: 'Asociaza explicit reteta cu o farmacie fictiva (singura cale de acces pentru rolul de farmacie)'
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [pharmacy], properties: {pharmacy: {type: string}}}}}
+      responses: {'200': {description: asociata}, '404': {$ref: '#/components/responses/Err'}, '422': {$ref: '#/components/responses/Err'}}
+  /api/v1/rx/series:
+    get:
+      summary: 'Intervalele de serii alocate (disjuncte); citirea nu aloca'
+      parameters: [{name: provider, in: query, schema: {type: string}}]
+      responses: {'200': {description: serii}}

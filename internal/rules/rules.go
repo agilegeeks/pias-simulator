@@ -140,6 +140,8 @@ type Item struct {
 	Series     string // path of the owning service for dailyCure items
 	SeriesFrom string // first admissible day of the series (service date)
 	SeriesTo   string // last admissible day (end of the medical recommendation), "" = open
+	// M6: facts of a prescription (kind "rx") or of one of its drugs (kind "rxdrug").
+	Rx *RxItem
 }
 
 type Request struct {
@@ -154,6 +156,9 @@ type Request struct {
 	Items      []Item
 	// NoPack is true for profiles whose services carry no package (RECA).
 	NoPack bool
+	// M6: registry state of the numbers named by the request and the current civil day.
+	RxNumbers map[string]RxNumber
+	Today     string
 	// Deferred holds service IDs kept pending by the virtual card while offline (LOC10).
 	Deferred map[string]bool
 }

@@ -35,6 +35,8 @@ NS_XSI = "http://www.w3.org/2001/XMLSchema-instance"
 NS_SIUI = "http://www.cnas.ro/siui/2.0"
 NS_WS = "http://webservices.utils.svapnt.siveco.ro"
 NS_VAL = "http://siuiValidate.webservices.utils.svapnt.siveco.ro"
+NS_EPW = "http://processPrescription.webservices.utils.svapnt.siveco.ro"
+NS_PE = "http://www.cnas.ro/pel/1.0"
 
 SAFE_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False)
 
@@ -72,6 +74,13 @@ XSD_FILES = {
     "RecoveryAmbulatoryServicesValidateRequest": "validare/RecoveryAmbulatoryServicesValidateRequest.xsd",
     "RecoveryAmbulatoryServicesValidateResponse": "validare/RecoveryAmbulatoryServicesValidateResponse.xsd",
     "PrimaryCareServicesValidateResponse": "validare/PrimaryCareServicesValidateResponse.xsd",
+    # M6: electronic prescription (SIPE)
+    "PhysicianDrugPERequest": "prescriere/PhysicianDrugPERequest.xsd",
+    "PhysicianDrugPEResponse": "prescriere/PhysicianDrugPEResponse.xsd",
+    "ePrescriptionSeries": "prescriere/ePrescriptionSeries.xsd",
+    "getStatusForPrescriptionsResponse": "prescriere/getStatusForPrescriptionsResponse.xsd",
+    "PhysicianPrescriptionsValidateRequest": "validare/PhysicianPrescriptionsValidateRequest.xsd",
+    "PhysicianPrescriptionsValidateResponse": "validare/PhysicianPrescriptionsValidateResponse.xsd",
 }
 
 
@@ -212,6 +221,46 @@ class Soap:
 
     def feedback(self, file_name):
         return self.post("SiuiWS", doc_envelope("getReportFeedback", [("fileName", file_name)]))
+
+    # --- M6: SIPE
+    def series_generate(self, quantity=10, valid_from="2026-12-01T00:00:00+02:00", online=True, org="SIMCAS", sub="", cat="MF", uic=None):
+        return self.post("SiuiWS", doc_envelope("generatePrescriptionSeries", [
+            ("categoryCode", cat), ("orgUnitCode", org), ("uic", uic or self.principal_uic()), ("subUnitCode", sub),
+            ("validFrom", valid_from), ("isOnLine", "true" if online else "false"), ("quantity", str(quantity))]))
+
+    def series_info(self, org="SIMCAS", sub="", cat="MF", uic=None):
+        return self.post("SiuiWS", doc_envelope("getPrescriptionSeriesInfo", [
+            ("categoryCode", cat), ("orgUnitCode", org), ("uic", uic or self.principal_uic()), ("subUnitCode", sub)]))
+
+    def principal_uic(self):
+        return UICS[self.principal.provider]
+
+    def validate_prescription(self, xml, report_type="MF"):
+        return self.post("SiuiValidateWS", rpc_envelope("validatePrescription", [
+            ("reportXml", "enc:string", xml), ("reportType", "enc:string", report_type)], ns=NS_VAL))
+
+    def rx_process(self, xml):
+        return self.post("EPrescriptionWS", rpc_envelope("processPrescribedPrescription", [("reportXml", "enc:string", xml)], ns=NS_EPW))
+
+    def rx_ref_params(self, series, no, date="2026-12-17T00:00:00+02:00", uic="99000001", stencil="SIM001", contract="C001", ctype="MF", house="SIMCAS"):
+        return [("providerCode", "enc:string", uic), ("physicianStencilNo", "enc:string", stencil), ("contractNo", "enc:string", contract),
+                ("contractType", "enc:string", ctype), ("insuranceHouseCode", "enc:string", house), ("series", "enc:string", series),
+                ("no", "enc:string", no), ("prescriptionDate", "xsd:dateTime", date)]
+
+    def rx_get(self, series, no, **kw):
+        return self.post("EPrescriptionWS", rpc_envelope("getPrescribedPrescription", self.rx_ref_params(series, no, **kw), ns=NS_EPW))
+
+    def rx_cancel(self, series, no, reason="SIM-ANULARE-TEST", **kw):
+        return self.post("EPrescriptionWS", rpc_envelope("cancelPrescribedPrescription",
+                         self.rx_ref_params(series, no, **kw) + [("cancellationReason", "enc:string", reason)], ns=NS_EPW))
+
+    def rx_status(self, start="2026-12-01T00:00:00+02:00", end="2026-12-31T00:00:00+02:00", uic="99000003", contract="C301", ctype="FRM", house="SIMCAS", work=""):
+        return self.post("EPrescriptionWS", rpc_envelope("getStatusForPrescriptions", [
+            ("insuranceHouseCode", "enc:string", house), ("providerCode", "enc:string", uic), ("contractNo", "enc:string", contract),
+            ("contractType", "enc:string", ctype), ("startFrom", "xsd:dateTime", start), ("endTo", "xsd:dateTime", end), ("workPlaceCode", "enc:string", work)], ns=NS_EPW))
+
+
+UICS = {"SIM-A": "99000001", "SIM-B": "99000002", "SIM-FARM": "99000003"}
 
 
 def returns(resp):

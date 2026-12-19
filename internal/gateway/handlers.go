@@ -66,6 +66,16 @@ func (g *Gateway) execute(c *callCtx) (soap.Result, *soap.Fault) {
 		return g.opSendReport(c)
 	case "getReportFeedback":
 		return g.opReportFeedback(c)
+	case "generatePrescriptionSeries", "getPrescriptionSeriesInfo":
+		return g.opSeries(c)
+	case "validatePrescription":
+		return g.opValidatePrescription(c)
+	case "processPrescribedPrescription":
+		return g.opProcessPrescription(c)
+	case "getPrescribedPrescription", "cancelPrescribedPrescription":
+		return g.opRxByRef(c)
+	case "getStatusForPrescriptions":
+		return g.opRxStatus(c)
 	}
 	return soap.Result{}, soap.ClientFault("SIM_UNSUPPORTED_OPERATION", "operatie nesuportata")
 }

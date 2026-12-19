@@ -314,15 +314,103 @@ entries:
       milestone: M5
     - service: SiuiWS
       operation: generatePrescriptionSeries
-      variant: '*'
+      variant: RX/series-zip
       source_path: wsdl/SiuiWS.wsdl
       source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
+      evidence: SCHEMA+DOCUMENTED (ePrescriptionSeries.xsd, S1 cap. 5.21.1)
+      status: contract_tested
       profile: local-v1,schema-strict
       tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
+        - T28
+      limitations: Alocare tranzactionala de intervale disjuncte pe furnizor/categorie/subunitate/mod; categoria MF; ZIP cu un singur XML (D12)
+      gaps:
+        - D12
+      milestone: M6
+    - service: SiuiWS
+      operation: getPrescriptionSeriesInfo
+      variant: RX/series-zip
+      source_path: wsdl/SiuiWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA+DOCUMENTED (ePrescriptionSeries.xsd, S1 cap. 5.21.2)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: Citire fara alocare; aceeasi forma ca la generare (D12)
+      gaps:
+        - D12
+      milestone: M6
+    - service: SiuiValidateWS
+      operation: validatePrescription
+      variant: RX/MF
+      source_path: wsdl/SiuiValidateWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (PhysicianPrescriptionsValidate*.xsd, S1 cap. 5.12.1)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: Validare fara tranzitie definitiva; reportType MF; medicamente numai cu cod sintetic
+      gaps:
+        - D05
+        - D13
+      milestone: M6
+    - service: EPrescriptionWS
+      operation: processPrescribedPrescription
+      variant: RX/xml
+      source_path: wsdl/EPrescriptionWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (PhysicianDrugPERequest/Response.xsd, S1 cap. 5.18.1)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: XML simplu (fara CMS/ZIP, D12); allocated→prescribed o singura data; atribute in afara listei permise refuzate explicit
+      gaps:
+        - D12
+        - D13
+      milestone: M6
+    - service: EPrescriptionWS
+      operation: getPrescribedPrescription
+      variant: RX/xml
+      source_path: wsdl/EPrescriptionWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: SCHEMA (PhysicianDrugPEResponse.xsd, S1 cap. 5.20.1)
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: Numai farmacia sintetica careia reteta i-a fost partajata explicit; serie, numar, emitent si data verificate
+      gaps:
+        - D13
+      milestone: M6
+    - service: EPrescriptionWS
+      operation: cancelPrescribedPrescription
+      variant: RX/int
+      source_path: wsdl/EPrescriptionWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: 'DOCUMENTED (S1 cap. 5.19.1: intreg 1 la succes)'
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: Numai emitentul, numai din starea prescribed; repetarea si dispensed_fixture sunt refuzate cu cod local
+      gaps:
+        - D13
+      milestone: M6
+    - service: EPrescriptionWS
+      operation: getStatusForPrescriptions
+      variant: RX/xml
+      source_path: wsdl/EPrescriptionWS.wsdl
+      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
+      evidence: 'SCHEMA (getStatusForPrescriptionsResponse.xsd; PDF: ImportPrescriptionStatusResponse.xsd)'
+      status: contract_tested
+      profile: local-v1,schema-strict
+      tests:
+        - T28
+      limitations: Numai rolul de farmacie; prescriptii partajate; statusCode local; lista goala = Fault (schema cere minim o prescriptie)
+      gaps:
+        - D14
       milestone: M6
     - service: SiuiWS
       operation: getDecisions
@@ -360,18 +448,6 @@ entries:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
       milestone: outside v1
-    - service: SiuiWS
-      operation: getPrescriptionSeriesInfo
-      variant: '*'
-      source_path: wsdl/SiuiWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
     - service: SiuiWS
       operation: getRefund
       variant: '*'
@@ -565,18 +641,6 @@ entries:
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
       milestone: outside v1
     - service: SiuiValidateWS
-      operation: validatePrescription
-      variant: '*'
-      source_path: wsdl/SiuiValidateWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
-    - service: SiuiValidateWS
       operation: validateSickLeave
       variant: '*'
       source_path: wsdl/SiuiValidateWS.wsdl
@@ -589,18 +653,6 @@ entries:
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
       milestone: outside v1
     - service: EPrescriptionWS
-      operation: cancelPrescribedPrescription
-      variant: '*'
-      source_path: wsdl/EPrescriptionWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
-    - service: EPrescriptionWS
       operation: cancelReleasedHospitalPrescription
       variant: '*'
       source_path: wsdl/EPrescriptionWS.wsdl
@@ -611,7 +663,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: cancelReleasedPrescription
       variant: '*'
@@ -623,7 +675,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: downloadNotReportedPrescriptionsReport
       variant: '*'
@@ -635,19 +687,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
-    - service: EPrescriptionWS
-      operation: getPrescribedPrescription
-      variant: '*'
-      source_path: wsdl/EPrescriptionWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: getPrescribedPrescriptionsForCid
       variant: '*'
@@ -659,7 +699,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: getPrescriptionsSeriesNo
       variant: '*'
@@ -671,7 +711,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: getReleasedHospitalPrescription
       variant: '*'
@@ -683,7 +723,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: getReleasedPrescription
       variant: '*'
@@ -695,19 +735,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
-    - service: EPrescriptionWS
-      operation: getStatusForPrescriptions
-      variant: '*'
-      source_path: wsdl/EPrescriptionWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: processHospitalPrescription
       variant: '*'
@@ -719,7 +747,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: processIssuedPrescription
       variant: '*'
@@ -731,19 +759,7 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
-    - service: EPrescriptionWS
-      operation: processPrescribedPrescription
-      variant: '*'
-      source_path: wsdl/EPrescriptionWS.wsdl
-      source_revision: f09d887f896aaa87285a9011eb87fd89a2cb3811
-      evidence: SCHEMA (existenta in WSDL)
-      status: unsupported
-      profile: local-v1,schema-strict
-      tests:
-        - T24
-      limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1
     - service: EPrescriptionWS
       operation: updateInvoices
       variant: '*'
@@ -755,4 +771,4 @@ entries:
       tests:
         - T24
       limitations: Raspunde Fault Client SIM_UNSUPPORTED_OPERATION
-      milestone: M6
+      milestone: outside v1

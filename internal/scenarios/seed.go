@@ -12,11 +12,12 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/auth"
 	"github.com/agilegeeks/pias-simulator/internal/config"
 	"github.com/agilegeeks/pias-simulator/internal/pki"
+	"github.com/agilegeeks/pias-simulator/internal/rxdata"
 	"github.com/agilegeeks/pias-simulator/internal/store"
 )
 
 // Installed scenarios. mf-baseline is the reference; the others are single deltas.
-var Names = []string{"mf-baseline", "mf-physician-ended", "mf-empty-list", "clin-reca-baseline"}
+var Names = []string{"mf-baseline", "mf-physician-ended", "mf-empty-list", "clin-reca-baseline", "sipe-baseline"}
 
 type ScenarioInfo struct {
 	Name        string `json:"name"`
@@ -29,6 +30,7 @@ func List() []ScenarioInfo {
 		{"mf-physician-ended", "Ca mf-baseline, dar SIM002 inceteaza la 30.11.2026"},
 		{"mf-empty-list", "Ca mf-baseline, dar medicul SIM002 nu are pacienti inscrisi (lista goala)"},
 		{"clin-reca-baseline", "Ca mf-baseline, plus contracte CLIN (C101) si RECA (C201) pentru SIM-A; SIM-B ramane doar cu MF (fara drepturi CLIN/RECA)"},
+		{"sipe-baseline", "Ca mf-baseline, plus un bloc de 20 de numere de reteta pentru SIM-A: #1 prescrisa si partajata cu farmacia SIM-FARM, #2 dispensed_fixture partajata, #3 prescrisa nepartajata"},
 	}
 }
 
@@ -101,7 +103,7 @@ func build(ctx context.Context, tx pgx.Tx, gen int64, name string, cfg *config.C
 	if err := exec(`INSERT INTO reference_versions (generation_id, version, reason) VALUES ($1,1,'seed')`, gen); err != nil {
 		return err
 	}
-	for _, p := range []struct{ id, uic, name string }{{"SIM-A", "99000001", "Clinica SIM A"}, {"SIM-B", "99000002", "Clinica SIM B"}} {
+	for _, p := range []struct{ id, uic, name string }{{"SIM-A", "99000001", "Clinica SIM A"}, {"SIM-B", "99000002", "Clinica SIM B"}, {"SIM-FARM", "99000003", "Farmacia SIM"}} {
 		if err := exec(`INSERT INTO providers (generation_id,id,uic,name,insurance_house) VALUES ($1,$2,$3,$4,'SIMCAS')`, gen, p.id, p.uic, p.name); err != nil {
 			return err
 		}
@@ -120,6 +122,10 @@ func build(ctx context.Context, tx pgx.Tx, gen int64, name string, cfg *config.C
 		if err := exec(`INSERT INTO contracts (generation_id,id,provider_id,category,contract_date,valid_during,org_unit_code) VALUES ($1,$2,$3,'MF','2025-12-10',daterange('2026-01-01','2027-01-01','[)'),'SIMCAS')`, gen, c.id, c.prov); err != nil {
 			return err
 		}
+	}
+	// M6: the fictional pharmacy holds a contract of its own category and nothing else (no MF right).
+	if err := exec(`INSERT INTO contracts (generation_id,id,provider_id,category,contract_date,valid_during,org_unit_code) VALUES ($1,'C301','SIM-FARM','FRM','2025-12-10',daterange('2026-01-01','2027-01-01','[)'),'SIMCAS')`, gen); err != nil {
+		return err
 	}
 	for _, ph := range []struct{ st, first, last string }{{"SIM001", "Medic", "Unu"}, {"SIM002", "Medic", "Doi"}, {"SIM003", "Medic", "Trei"}} {
 		if err := exec(`INSERT INTO physicians (generation_id,stencil,first_name,last_name) VALUES ($1,$2,$3,$4)`, gen, ph.st, ph.first, ph.last); err != nil {
@@ -172,6 +178,9 @@ func build(ctx context.Context, tx pgx.Tx, gen int64, name string, cfg *config.C
 	}
 	if name == "clin-reca-baseline" {
 		return buildProfiles(ctx, tx, gen, cfg)
+	}
+	if name == "sipe-baseline" {
+		return rxdata.SeedFixtures(ctx, tx, gen, cfg.ClockStart, cfg.Location)
 	}
 	return nil
 }
@@ -432,7 +441,7 @@ func Cleanup(ctx context.Context, st *store.Store) error {
 		ids = append(ids, id)
 	}
 	rows.Close()
-	tables := []string{"card_pairings", "card_local_services", "card_artifacts", "card_sessions", "card_insertions", "card_readers", "card_cards", "fault_hits", "fault_rules", "download_grants", "report_items", "report_outcomes", "report_attempts", "report_jobs", "reports", "artifacts",
+	tables := []string{"rx_events", "rx_shares", "prescriptions", "rx_numbers", "rx_series", "card_pairings", "card_local_services", "card_artifacts", "card_sessions", "card_insertions", "card_readers", "card_cards", "fault_hits", "fault_rules", "download_grants", "report_items", "report_outcomes", "report_attempts", "report_jobs", "reports", "artifacts",
 		"validation_findings", "validation_runs", "sessions", "enrollments", "person_categories", "insurance_periods", "persons", "physician_specialities", "contract_physicians", "physicians",
 		"contracts", "service_packages", "catalogue_items", "catalogue_versions", "principals", "providers", "reference_versions", "scenario_clock"}
 	for _, id := range ids {

@@ -260,6 +260,78 @@
       "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20011%20-%20Descriere_Structura_RecuperareAmbulatorii.pdf",
       "kind": "pdf",
       "dependencies": []
+    },
+    {
+      "path": "xsd/prescriere/CommonReportingTypesPE.xsd",
+      "sha256": "d789820658adef3348847ac1774e0f6e1f266bd3f0196cb882bc97aedd122605",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/prescriere/CommonReportingTypesPE.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/prescriere/PhysicianDrugPERequest.xsd",
+      "sha256": "4f0e8bca0a59c7761b908065591b05a2b7d11fe5a2eeff25028024a7083492ad",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/prescriere/PhysicianDrugPERequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/prescriere/CommonReportingTypesPE.xsd"
+      ]
+    },
+    {
+      "path": "xsd/prescriere/PhysicianDrugPEResponse.xsd",
+      "sha256": "cd189b635142859b0f2497e203ce9e9f0f54a61ebe5e6035016f0677daebddd0",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/prescriere/PhysicianDrugPEResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/prescriere/CommonReportingTypesPE.xsd"
+      ]
+    },
+    {
+      "path": "xsd/prescriere/ePrescriptionSeries.xsd",
+      "sha256": "6ea3ec923275a36edaafcee1368f5c375a1be64abcd64208e85c22223453031d",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/prescriere/ePrescriptionSeries.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/prescriere/getStatusForPrescriptionsResponse.xsd",
+      "sha256": "d97f2580388e07f90876cf87baa995e38746a85a969414c1d4bb8a7046790723",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/prescriere/getStatusForPrescriptionsResponse.xsd",
+      "kind": "xsd",
+      "dependencies": []
+    },
+    {
+      "path": "xsd/validare/PhysicianPrescriptionsValidateRequest.xsd",
+      "sha256": "3356f70ca893a45d72c4e82ccdaa445564bc328ea776084d84b862789d944abc",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PhysicianPrescriptionsValidateRequest.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "xsd/validare/PhysicianPrescriptionsValidateResponse.xsd",
+      "sha256": "b8a83a6e2eafb617fbb80d8076c09d8b417c7777b66558da31354b7b2b9f9ad9",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/xsd/validare/PhysicianPrescriptionsValidateResponse.xsd",
+      "kind": "xsd",
+      "dependencies": [
+        "xsd/validare/CommonReportingTypes.xsd"
+      ]
+    },
+    {
+      "path": "pdf/Specificatie Interfatare PIAS - Anexa 017 - Descriere_Structura_PrescriptieElectronica.pdf",
+      "sha256": "33fd9514ba1f4b10e1eb1be823c1bdddb92abc87f026ac8cf4bcd6a92d1c9a77",
+      "commit": "f09d887f896aaa87285a9011eb87fd89a2cb3811",
+      "provenance": "https://github.com/portal-pias/specificatii/blob/f09d887f896aaa87285a9011eb87fd89a2cb3811/pdf/Specificatie%20Interfatare%20PIAS%20-%20Anexa%20017%20-%20Descriere_Structura_PrescriptieElectronica.pdf",
+      "kind": "pdf",
+      "dependencies": []
     }
   ]
 }

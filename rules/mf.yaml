@@ -215,3 +215,108 @@ rules:
         message: Ziua este repetata in aceeasi serie
     tests: [T27]
     notes: Politica de scenariu M5 pentru mai multe zile ale aceleiasi serii. Orice limita de proceduri este initial politica de scenariu.
+  - id: RX01
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/sipe/number-state-v1"
+    evaluator: rx_number_allocated
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_NOT_ALLOCATED
+    message: "Seria si numarul nu sunt alocate acestui furnizor"
+    enabled: true
+    variants:
+      used: {local_code: SIM_RX_ALREADY_USED, message: Numarul a fost deja prescris}
+      cancelled: {local_code: SIM_RX_CANCELLED, message: Numarul apartine unei retete anulate}
+    tests: [T28]
+    notes: "Un numar necunoscut si un numar al altui furnizor primesc acelasi raspuns (fara divulgare). Tranzitia allocated→prescribed este unica."
+  - id: RX02
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/sipe/contract-physician-v1"
+    evaluator: rx_contract_physician
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_PHYS_INACTIVE
+    message: "Medicul nu este activ pe contract la data prescrierii"
+    enabled: true
+    variants:
+      contract: {local_code: SIM_RX_CONTRACT, message: Contractul nu este activ la data prescrierii}
+    tests: [T28]
+    notes: "Prescrierea se face pe contract MF (contractType din schema PE are maximum 3 caractere)."
+  - id: RX03
+    version: 1
+    source: INFERRED
+    source_ref: "local-policy/sipe/patient-v1"
+    evaluator: rx_patient_insured
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_NOT_INSURED
+    message: "Pacientul nu este asigurat la data prescrierii"
+    enabled: true
+    variants:
+      unknown: {local_code: SIM_RX_NO_PERSON, message: Pacient necunoscut in setul sintetic de persoane}
+    tests: [T28]
+    notes: "Pacientul se identifica prin CID (obligatoriu in schema PE) sau PID (cererea de prevalidare)."
+  - id: RX04
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/sipe/patient-data-v1"
+    evaluator: rx_patient_data
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_PATIENT_DATA
+    message: "Sexul sau data nasterii nu corespund persoanei sintetice"
+    enabled: true
+    tests: [T28]
+    notes: "Relatia pacient-alias este verificata inainte de stocare."
+  - id: RX05
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/sipe/date-v1"
+    evaluator: rx_date_valid
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_DATE_INVALID
+    message: "Data prescrierii este in viitor fata de ceasul simulat"
+    enabled: true
+    variants:
+      series: {local_code: SIM_RX_DATE_INVALID, message: Data prescrierii precede inceputul valabilitatii seriei}
+    tests: [T28]
+    notes: "Data se compara cu ziua civila simulata."
+  - id: RX06
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/sipe/synthetic-drug-v1"
+    evaluator: rx_drug_synthetic
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_DRUG_NOT_SYNTH
+    message: "Medicament cu cod sau substanta activa in afara nomenclatorului sintetic (SYN...)"
+    enabled: true
+    tests: [T28]
+    notes: "Sistemul nu accepta medicamente reale in teste: doar coduri care incep cu SYN."
+  - id: RX07
+    version: 1
+    source: SCHEMA
+    source_ref: "local-policy/sipe/drug-position-v1"
+    evaluator: rx_pos_unique
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: error
+    local_code: SIM_RX_POS_REPEATED
+    message: "Pozitia medicamentului se repeta in reteta"
+    enabled: true
+    tests: [T28]
+    notes: "pos este obligatoriu in schema; unicitatea este politica locala."
+  - id: RX08
+    version: 1
+    source: SCENARIO
+    source_ref: "local-policy/sipe/mode-v1"
+    evaluator: rx_mode_consistent
+    scope: [RX_PREVALIDATION, RX_PROCESS]
+    severity: warning
+    local_code: SIM_RX_MODE_MISMATCH
+    message: "Modul raportat (online/offline) difera de cel al seriei alocate"
+    enabled: true
+    tests: [T28]
+    notes: "Avertisment: nu opreste prescrierea."

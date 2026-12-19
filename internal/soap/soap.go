@@ -51,7 +51,7 @@ const (
 
 type ParamDef struct {
 	Name string
-	Type string // string | dateTime
+	Type string // string | dateTime | boolean | int
 }
 
 type OpDef struct {
@@ -64,7 +64,8 @@ type OpDef struct {
 
 func (o OpDef) ReturnName() string { return o.Name + "Return" }
 
-// Ops lists the nine delivered MF operations (exact parameter order of the contract).
+// Ops lists the delivered operations (exact parameter order of the contract): the nine MF
+// operations of M0-M3, the M5 profiles share them, and the M6 SIPE operations.
 var Ops = map[string]map[string]OpDef{
 	"SiuiInsuredWS": {
 		"getInsured":      {"SiuiInsuredWS", "getInsured", []ParamDef{{"pid", "string"}, {"requestDate", "dateTime"}}, ResString, false},
@@ -76,10 +77,24 @@ var Ops = map[string]map[string]OpDef{
 		"getProviderInfoForPhysician": {"SiuiWS", "getProviderInfoForPhysician", []ParamDef{{"partnerCategory", "string"}, {"start", "dateTime"}, {"stop", "dateTime"}, {"uic", "string"}, {"stencilNo", "string"}}, ResStrings, true},
 		"sendReport":                  {"SiuiWS", "sendReport", []ParamDef{{"reportType", "string"}, {"reportXML", "string"}}, ResInt, true},
 		"getReportFeedback":           {"SiuiWS", "getReportFeedback", []ParamDef{{"fileName", "string"}}, ResStrings, true},
+		// M6: prescription series (document/literal; the answer is the URL/size pair of a ZIP).
+		"generatePrescriptionSeries": {"SiuiWS", "generatePrescriptionSeries", []ParamDef{{"categoryCode", "string"}, {"orgUnitCode", "string"}, {"uic", "string"}, {"subUnitCode", "string"}, {"validFrom", "dateTime"}, {"isOnLine", "boolean"}, {"quantity", "int"}}, ResStrings, true},
+		"getPrescriptionSeriesInfo":  {"SiuiWS", "getPrescriptionSeriesInfo", []ParamDef{{"categoryCode", "string"}, {"orgUnitCode", "string"}, {"uic", "string"}, {"subUnitCode", "string"}}, ResStrings, true},
 	},
 	"SiuiValidateWS": {
 		"validateEnlisted": {"SiuiValidateWS", "validateEnlisted", []ParamDef{{"enlistedXml", "string"}}, ResString, false},
 		"validateReport":   {"SiuiValidateWS", "validateReport", []ParamDef{{"reportXml", "string"}, {"reportType", "string"}, {"requestType", "string"}}, ResString, false},
+		// M6: prevalidation of a prescription (no state transition in the SIPE registry).
+		"validatePrescription": {"SiuiValidateWS", "validatePrescription", []ParamDef{{"reportXml", "string"}, {"reportType", "string"}}, ResString, false},
+	},
+	"EPrescriptionWS": {
+		"processPrescribedPrescription": {"EPrescriptionWS", "processPrescribedPrescription", []ParamDef{{"reportXml", "string"}}, ResString, true},
+		"getPrescribedPrescription": {"EPrescriptionWS", "getPrescribedPrescription", []ParamDef{{"providerCode", "string"}, {"physicianStencilNo", "string"}, {"contractNo", "string"}, {"contractType", "string"},
+			{"insuranceHouseCode", "string"}, {"series", "string"}, {"no", "string"}, {"prescriptionDate", "dateTime"}}, ResString, true},
+		"cancelPrescribedPrescription": {"EPrescriptionWS", "cancelPrescribedPrescription", []ParamDef{{"providerCode", "string"}, {"physicianStencilNo", "string"}, {"contractNo", "string"}, {"contractType", "string"},
+			{"insuranceHouseCode", "string"}, {"series", "string"}, {"no", "string"}, {"prescriptionDate", "dateTime"}, {"cancellationReason", "string"}}, ResInt, true},
+		"getStatusForPrescriptions": {"EPrescriptionWS", "getStatusForPrescriptions", []ParamDef{{"insuranceHouseCode", "string"}, {"providerCode", "string"}, {"contractNo", "string"}, {"contractType", "string"},
+			{"startFrom", "dateTime"}, {"endTo", "dateTime"}, {"workPlaceCode", "string"}}, ResString, true},
 	},
 }
 
@@ -190,6 +205,8 @@ func ExtractParams(svc ServiceDef, op OpDef, n *xmlx.Node) (map[string]string, *
 				okType = loc == "string" && (sp == NSXSD || sp == NSEnc)
 			case "dateTime":
 				okType = loc == "dateTime" && sp == NSXSD
+			case "boolean", "int":
+				okType = loc == p.Type && sp == NSXSD
 			}
 			if !okType {
 				return nil, ClientFault("SIM_BAD_PARAMS", fmt.Sprintf("tip xsi:type necorespunzator pentru %q", p.Name))
@@ -224,7 +241,11 @@ func BuildResponse(svc ServiceDef, op OpDef, res Result) []byte {
 	b.WriteString(envelopeOpen())
 	if svc.Style == RPC {
 		fmt.Fprintf(&b, `<ns1:%sResponse soapenv:encodingStyle="%s" xmlns:ns1="%s">`, op.Name, NSEnc, svc.NS)
-		fmt.Fprintf(&b, `<%s xsi:type="soapenc:string">%s</%s>`, op.ReturnName(), xmlx.EscapeText(res.Str), op.ReturnName())
+		if op.Result == ResInt {
+			fmt.Fprintf(&b, `<%s xsi:type="xsd:int">%s</%s>`, op.ReturnName(), strconv.Itoa(res.Int), op.ReturnName())
+		} else {
+			fmt.Fprintf(&b, `<%s xsi:type="soapenc:string">%s</%s>`, op.ReturnName(), xmlx.EscapeText(res.Str), op.ReturnName())
+		}
 		fmt.Fprintf(&b, `</ns1:%sResponse>`, op.Name)
 	} else {
 		fmt.Fprintf(&b, `<ns1:%sResponse xmlns:ns1="%s">`, op.Name, svc.NS)

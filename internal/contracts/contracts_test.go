@@ -15,7 +15,7 @@ func TestManifestVerifyAndByteFlip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Artifacts) != 30 {
+	if len(m.Artifacts) != 38 {
 		t.Fatalf("%d artefacte", len(m.Artifacts))
 	}
 	if err := m.Verify(filepath.Join(dir(), "sources")); err != nil {
@@ -80,6 +80,29 @@ func TestRegistryCompilesAndRoutes(t *testing.T) {
 	} {
 		if _, err := reg.Schema(k); err == nil {
 			t.Errorf("ruta %+v nu trebuie sa existe (REC si RECA nu sunt sinonime)", k)
+		}
+	}
+	// M6: SIPE routes. The PE documents (pel/1.0) and the prevalidation documents (siui/2.0) are distinct files.
+	for _, k := range []Key{
+		{Service: "SiuiWS", Operation: "generatePrescriptionSeries", Direction: "response"},
+		{Service: "SiuiWS", Operation: "getPrescriptionSeriesInfo", Direction: "response"},
+		{Service: "SiuiValidateWS", Operation: "validatePrescription", ReportType: "MF", Direction: "request"},
+		{Service: "SiuiValidateWS", Operation: "validatePrescription", ReportType: "MF", Direction: "response"},
+		{Service: "EPrescriptionWS", Operation: "processPrescribedPrescription", Direction: "request"},
+		{Service: "EPrescriptionWS", Operation: "processPrescribedPrescription", Direction: "response"},
+		{Service: "EPrescriptionWS", Operation: "getPrescribedPrescription", Direction: "response"},
+		{Service: "EPrescriptionWS", Operation: "getStatusForPrescriptions", Direction: "response"},
+	} {
+		if _, err := reg.Schema(k); err != nil {
+			t.Errorf("%+v: %v", k, err)
+		}
+	}
+	for _, k := range []Key{
+		{Service: "EPrescriptionWS", Operation: "processIssuedPrescription", Direction: "request"}, // pharmacy side: not delivered
+		{Service: "EPrescriptionWS", Operation: "cancelPrescribedPrescription", Direction: "request"},
+	} {
+		if _, err := reg.Schema(k); err == nil {
+			t.Errorf("ruta %+v nu trebuie sa existe", k)
 		}
 	}
 	// the six routes of the same name share no compiled schema: distinct files per profile

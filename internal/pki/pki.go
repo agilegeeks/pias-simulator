@@ -39,7 +39,12 @@ type Options struct {
 	Rotate   bool
 }
 
-var fullPerms = []string{"insured.read", "catalogue.read", "personalization.read", "validate", "report.send", "report.feedback"}
+var basePerms = []string{"insured.read", "catalogue.read", "personalization.read", "validate", "report.send", "report.feedback"}
+
+// M6: a prescriber and the fictional pharmacy hold disjoint SIPE permissions; the MF provider
+// never gets the pharmacy role and the pharmacy never gets a prescriber or an MF permission.
+var fullPerms = append(append([]string(nil), basePerms...), "rx.series", "rx.prescribe")
+var pharmacyPerms = []string{"rx.pharmacy"}
 
 func RandomHex(n int) string {
 	b := make([]byte, n)
@@ -136,36 +141,70 @@ func Init(o Options) ([]string, error) {
 		created = append(created, "server.pem", "server-key.pem")
 	}
 
-	if !exists(p("principals.json")) {
-		defs := []Principal{
-			{ID: "sim-a", Provider: "SIM-A", Username: "sim-a", Permissions: fullPerms},
-			{ID: "sim-b", Provider: "SIM-B", Username: "sim-b", Permissions: fullPerms},
-			{ID: "sim-a-limited", Provider: "SIM-A", Username: "sim-a-limited", Permissions: []string{"insured.read"}},
+	// principals.json is reconciled, not only created: an instance initialized by an earlier
+	// milestone gets the missing principals and permissions, and keeps its existing secrets.
+	var existing []Principal
+	if exists(p("principals.json")) {
+		b, err := os.ReadFile(p("principals.json"))
+		if err != nil {
+			return nil, err
 		}
-		for i := range defs {
-			d := &defs[i]
-			d.Password = "syn-" + RandomHex(12)
-			k, err := rsa.GenerateKey(rand.Reader, 2048)
-			if err != nil {
-				return nil, err
-			}
-			tpl := &x509.Certificate{SerialNumber: serial(), Subject: pkix.Name{CommonName: d.ID + ".synthetic", Organization: []string{"SIMULATOR LOCAL"}},
-				NotBefore: now, NotAfter: end, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageEmailProtection}}
-			der, err := x509.CreateCertificate(rand.Reader, tpl, caCert, &k.PublicKey, caKey)
-			if err != nil {
-				return nil, err
-			}
-			sum := sha256.Sum256(der)
-			d.Fingerprint = hex.EncodeToString(sum[:])
-			if err := writePEM(p(d.ID+".pem"), "CERTIFICATE", der, 0o644); err != nil {
-				return nil, err
-			}
-			if err := writePEM(p(d.ID+"-key.pem"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(k), 0o600); err != nil {
-				return nil, err
-			}
-			created = append(created, d.ID+".pem", d.ID+"-key.pem")
+		if err := json.Unmarshal(b, &existing); err != nil {
+			return nil, err
 		}
-		b, _ := json.MarshalIndent(defs, "", "  ")
+	}
+	defs := []Principal{
+		{ID: "sim-a", Provider: "SIM-A", Username: "sim-a", Permissions: fullPerms},
+		{ID: "sim-b", Provider: "SIM-B", Username: "sim-b", Permissions: fullPerms},
+		{ID: "sim-a-limited", Provider: "SIM-A", Username: "sim-a-limited", Permissions: []string{"insured.read"}},
+		{ID: "sim-farm", Provider: "SIM-FARM", Username: "sim-farm", Permissions: pharmacyPerms},
+	}
+	changed := false
+	for _, d := range defs {
+		idx := -1
+		for i := range existing {
+			if existing[i].ID == d.ID {
+				idx = i
+			}
+		}
+		if idx >= 0 {
+			for _, want := range d.Permissions {
+				has := false
+				for _, have := range existing[idx].Permissions {
+					has = has || have == want
+				}
+				if !has && d.ID != "sim-a-limited" {
+					existing[idx].Permissions = append(existing[idx].Permissions, want)
+					changed = true
+				}
+			}
+			continue
+		}
+		d.Password = "syn-" + RandomHex(12)
+		k, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			return nil, err
+		}
+		tpl := &x509.Certificate{SerialNumber: serial(), Subject: pkix.Name{CommonName: d.ID + ".synthetic", Organization: []string{"SIMULATOR LOCAL"}},
+			NotBefore: now, NotAfter: end, KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageEmailProtection}}
+		der, err := x509.CreateCertificate(rand.Reader, tpl, caCert, &k.PublicKey, caKey)
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256(der)
+		d.Fingerprint = hex.EncodeToString(sum[:])
+		if err := writePEM(p(d.ID+".pem"), "CERTIFICATE", der, 0o644); err != nil {
+			return nil, err
+		}
+		if err := writePEM(p(d.ID+"-key.pem"), "RSA PRIVATE KEY", x509.MarshalPKCS1PrivateKey(k), 0o600); err != nil {
+			return nil, err
+		}
+		created = append(created, d.ID+".pem", d.ID+"-key.pem")
+		existing = append(existing, d)
+		changed = true
+	}
+	if changed {
+		b, _ := json.MarshalIndent(existing, "", "  ")
 		if err := os.WriteFile(p("principals.json"), b, 0o600); err != nil {
 			return nil, err
 		}

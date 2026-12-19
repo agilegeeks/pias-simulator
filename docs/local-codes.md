@@ -21,9 +21,23 @@ care declara `RaportariException` in WSDL.
 | 9108 | `SIM_LIMIT_EXCEEDED` | Dimensiune Base64/ZIP/XML peste limita |
 | 9109 | `SIM_QUOTA_EXCEEDED` | Cota de stocare a instantei |
 | 9110 | `SIM_NO_CONTRACT_FOR_CATEGORY` | M5: furnizorul nu are contract de categoria profilului cerut (CLIN/RECA/MF) — profil fara drepturi. La `validateReport` aceeasi situatie este un Fault `Client` simplu, fara `errorCode` (WSDL-ul nu declara `RaportariException` acolo) |
+| 9111 | `SIM_ORG_UNIT_MISMATCH` | M6 (serii): `orgUnitCode` nu corespunde contractului furnizorului |
+| 9112 | `SIM_QUANTITY_RANGE` | M6 (serii): `quantity` in afara intervalului `1..500` |
+| 9113 | `SIM_SUBUNIT_UNKNOWN` | M6 (serii): `subUnitCode` necunoscut (forma de test `SUB<cifre>`) |
+| 9114 | `SIM_UNSUPPORTED_PARTNER_CATEGORY` | M6 (serii): `categoryCode` diferit de `MF` |
+| 9115 | `SIM_ACCESS_DENIED` | M6 (serii): UIC diferit de al sesiunii |
+| 9116 | `SIM_SERIES_EXHAUSTED` | M6 (serii): spatiul sintetic de serii/numere al generatiei este epuizat |
 | 9201 | `SIM_DATES_ORDER` | `start` dupa `stop` |
 | 9202 | `SIM_ACCESS_DENIED` | UIC strain (acelasi raspuns ca pentru UIC inexistent: fara divulgare) |
 | 9203 | `SIM_ACCESS_DENIED` | Parafa inaccesibila (acelasi raspuns ca pentru parafa inexistenta) |
+| 9301 | `SIM_XSD_INVALID`, `SIM_XML_REJECTED`, `SIM_PAYLOAD_TOO_LARGE`, `SIM_EMPTY_REQUEST` | M6 (SIPE): XML respins sau invalid fata de `PhysicianDrugPERequest.xsd` |
+| 9302 | `SIM_UNSUPPORTED_SUBTYPE`, `SIM_VALUE_NOT_ALLOWED`, `SIM_UNSUPPORTED_REPORT_TYPE` | M6 (SIPE): atribut/element/valoare in afara subsetului permis sau motiv de anulare invalid |
+| 9303 | `SIM_ACCESS_DENIED` | M6 (SIPE): emitent/contract/farmacie/partajare invalide — un singur raspuns, fara divulgare |
+| 9304 | `SIM_NO_CONTRACT_FOR_CATEGORY` | M6 (SIPE): furnizorul nu are contract activ de categoria `MF` |
+| 9305 | `SIM_RX_NOT_FOUND` | M6 (SIPE): reteta inexistenta in scopul emitentului la anulare |
+| 9306 | `SIM_RX_ALREADY_CANCELLED`, `SIM_RX_DISPENSED` | M6 (SIPE): anulare refuzata (reteta deja anulata sau `dispensed_fixture`) |
+| 9307 | `SIM_RX_NO_RESULT` | M6 (SIPE): nicio reteta partajata in interval (D14: schema cere minim un element) |
+| 9308 | `SIM_DATES_ORDER` | M6 (SIPE): `startFrom` dupa `endTo` in `getStatusForPrescriptions` |
 
 ## Erori HTTP / SOAP
 
@@ -60,6 +74,8 @@ Configurarea refuza coduri duplicate intre reguli.
 Din M4: `SIM_CSRF` (403, sesiune UI fara `X-CSRF-Token`/`Origin` corect), `SIM_TOO_MANY_ATTEMPTS` (429, login UI), `SIM_CARD_DISABLED` (503),
 `SIM_EVENT_UNKNOWN` (422), `SIM_READER_UNKNOWN` (404), `SIM_READER_OCCUPIED`, `SIM_READER_EMPTY`, `SIM_READER_CONNECTED`,
 `SIM_CARD_IN_USE`, `SIM_CARD_NOT_BLOCKED` (409), `SIM_CARD_NOT_ISSUED` (422), `SIM_ORIGIN_NOT_DECLARED` (422), `SIM_BAD_REQUEST` (400).
+
+Din M6: `SIM_NOT_PHARMACY` (422, partajare catre un furnizor fara contract `FRM`).
 
 ## Agent de card virtual (M4, `api/card.openapi.yaml`)
 
@@ -100,3 +116,18 @@ Coduri locale; in documentele de business apar doar in `error/@code`, unde schem
 | `SIM_PHYSICIAN_SPECIALITY_MISSING` | `error/@code` (LOC11) | Medicul nu are nicio specialitate inregistrata pe contract la data serviciului |
 | `SIM_SERIES_DAY_OUT_OF_RANGE` | `error/@code` (LOC12, RECA) | Ziua seriei in afara perioadei serviciului |
 | `SIM_SERIES_DAY_REPEATED` | `error/@code` (LOC12, RECA) | Aceeasi zi repetata in serie |
+
+## Prescriptie electronica — SIPE (M6)
+
+Coduri locale pentru constatari (`rules/mf.yaml`, regulile `RX01`–`RX08`) si refuzuri; nu sunt coduri CNAS.
+
+| Cod | Unde | Situatie |
+|---|---|---|
+| `SIM_RX_NOT_ALLOCATED`, `SIM_RX_ALREADY_USED`, `SIM_RX_CANCELLED` | `error/@code` (RX01) | Numar nealocat/strain (fara divulgare), deja prescris sau anulat |
+| `SIM_RX_PHYS_INACTIVE`, `SIM_RX_CONTRACT` | `error/@code` (RX02) | Medic sau contract MF inactiv la data prescrierii |
+| `SIM_RX_NOT_INSURED`, `SIM_RX_NO_PERSON` | `error/@code` (RX03) | Pacient neasigurat sau necunoscut in setul sintetic |
+| `SIM_RX_PATIENT_DATA` | `error/@code` (RX04) | Sexul sau data nasterii difera de persoana sintetica |
+| `SIM_RX_DATE_INVALID` | `error/@code` (RX05) | Data prescrierii este in viitor fata de ceasul simulat sau inainte de `validFrom` al seriei |
+| `SIM_DRUG_NOT_SYNTH` | `error/@code` (RX06) | Cod medicament sau substanta activa in afara nomenclatorului sintetic (`SYN...`) |
+| `SIM_RX_POS_REPEATED` | `error/@code` (RX07) | Pozitie (`pos`/`no`) repetata in aceeasi reteta |
+| `SIM_RX_MODE_MISMATCH` | `error/@code` (RX08, avertisment) | Modul raportat (`reportedOnline`) difera de seria alocata; nu blocheaza prescrierea |

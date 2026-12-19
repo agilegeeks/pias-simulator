@@ -11,7 +11,7 @@ pornire sau in timpul cererilor. Pasii de build/dependente se fac separat (`dock
 | Comanda | Efect |
 |---|---|
 | `make contracts-fetch` | **Singurul** pas care descarca surse publice (repo `portal-pias/specificatii`, revizia fixata, licenta MIT); apoi verifica SHA-256. `CONTRACTS_SOURCE_DIR` nu este necesar: sursele verificate sunt deja in `contracts/sources/` |
-| `make contracts-verify` | Offline: 16 SHA-256, dependente, compilare XSD si cele 9 exemple din anexa A |
+| `make contracts-verify` | Offline: 38 SHA-256, dependente, compilare XSD (27 scheme) si cele 9 exemple din anexa A |
 | `make init` | Genereaza doar resursele locale lipsa (CA, certificate, parole sintetice, token-uri admin, parola DB) intr-un volum Docker si exporta materialul de **client** in `.local/pki` (niciodata cheia CA sau cheia serverului) |
 | `make up` | Porneste `serve` + `worker` + PostgreSQL 18; SOAP pe `https://localhost:8443`, admin pe `https://localhost:9443` (doar `127.0.0.1`) |
 | `make smoke` | Sesiune si verificare P01/P02 prin HTTP real, pe o stiva izolata |
@@ -41,8 +41,8 @@ explicite (`172.31.240–243.0/24`, suprascriibile cu `PIAS_SUBNET`/`PIAS_FRONT_
 
 ## Principali si credentiale
 
-`.local/pki/principals.json` contine, pentru `sim-a` (SIM-A, UIC 99000001), `sim-b` (SIM-B, UIC 99000002) si `sim-a-limited`
-(doar `insured.read`), parola Basic sintetica si certificatul/cheia clientului. Tokenurile administrative sunt
+`.local/pki/principals.json` contine, pentru `sim-a` (SIM-A, UIC 99000001), `sim-b` (SIM-B, UIC 99000002), `sim-a-limited`
+(doar `insured.read`) si `sim-farm` (SIM-FARM, UIC 99000003, farmacie fictiva M6, rol separat doar pentru consultare/stare retete), parola Basic sintetica si certificatul/cheia clientului. Tokenurile administrative sunt
 `admin_operator_token` si `admin_viewer_token`. Exemplu de client:
 
 ```bash
@@ -58,7 +58,7 @@ Sesiunea expira la 15 minute **simulate**; celelalte moduri de a obtine WSDL: `G
 
 Ceasul este **inghetat** implicit (`2026-12-18T10:00:00+02:00`, `Europe/Bucharest`) si avanseaza numai prin
 `POST /api/v1/clock/advance` (`piasctl clock advance N`). `PIAS_CLOCK_MODE=realtime` este optional. Scenarii: `mf-baseline`,
-`mf-physician-ended`, `mf-empty-list`, `clin-reca-baseline` (M5: SIM-A are contracte MF, CLIN `C101` si RECA `C201`; SIM-B doar MF — profil fara drepturi pentru CLIN/RECA). Resetarea construieste o generatie noua si o activeaza atomic: sesiunile, linkurile,
+`mf-physician-ended`, `mf-empty-list`, `clin-reca-baseline` (M5: SIM-A are contracte MF, CLIN `C101` si RECA `C201`; SIM-B doar MF — profil fara drepturi pentru CLIN/RECA), `sipe-baseline` (M6: bloc de 20 numere pentru SIM-A, 3 retete sintetice preincarcate: #1 `prescribed` partajata cu `SIM-FARM`, #2 `dispensed_fixture` partajata, #3 `prescribed` nepartajata). Resetarea construieste o generatie noua si o activeaza atomic: sesiunile, linkurile,
 defectele armate si joburile vechi devin invalide. `seed` si repornirea **nu** reseteaza datele existente.
 
 ## Worker, reincercari, recuperare
@@ -111,3 +111,9 @@ de tranzactia de domeniu. Armare: `piasctl fault arm --file fixtures/faults/drop
 * **Teste**: `make test-integration` (automatul de stari al cardului pe PostgreSQL), `make test-e2e` (black-box T25 + Playwright T26) sau
   `make test-web` doar pentru Playwright. Chromium din imaginea Playwright nu are CA-ul local in magazinul de incredere, deci testele UI
   ruleaza cu `ignoreHTTPSErrors` numai pe reteaua interna Compose; aceasta setare nu exista in simulator.
+
+## Prescriptie electronica — SIPE (M6)
+
+* **Operatii**: `SiuiWS.generatePrescriptionSeries` / `getPrescriptionSeriesInfo` (alocare tranzactionala de intervale disjuncte si export ZIP `ePrescriptionSeries.xsd`; citirea nu aloca), `SiuiValidateWS.validatePrescription` (prevalidare fara tranzitie definitiva), `EPrescriptionWS.processPrescribedPrescription` (XML simplu, `allocated→prescribed` o singura data), `EPrescriptionWS.cancelPrescribedPrescription` (emitent, motiv obligatoriu, audit), `EPrescriptionWS.getPrescribedPrescription` si `getStatusForPrescriptions` (doar rolul de farmacie `sim-farm`, exclusiv pentru retetele partajate explicit).
+* **Stari locale**: `allocated`, `prescribed`, `cancelled` si `dispensed_fixture` (doar preincarcata in `sipe-baseline` pentru testarea refuzului anularii). Nu se accepta medicamente reale (doar `SYN...`) si nu se genereaza documente utilizabile in farmacie.
+* **Comenzi `piasctl`**: `rx series [--provider SIM-A]`, `rx list [--state ...] [--provider ...]`, `rx show <id>`, `rx share <id> SIM-FARM`. Scenariul preincarcat: `piasctl scenario reset sipe-baseline --confirm-local`.

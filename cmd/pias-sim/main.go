@@ -29,6 +29,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/reports"
 	"github.com/agilegeeks/pias-simulator/internal/rules"
 	"github.com/agilegeeks/pias-simulator/internal/scenarios"
+	"github.com/agilegeeks/pias-simulator/internal/sipe"
 	"github.com/agilegeeks/pias-simulator/internal/store"
 	"github.com/agilegeeks/pias-simulator/internal/validation"
 )
@@ -362,6 +363,7 @@ func cmdServe() error {
 		Cfg: cfg, St: rt.st, Reg: rt.reg, WSDL: wsdl, Rules: rt.ruleSet, Faults: fe, Metrics: mx, Log: rt.log,
 		Validator: &validation.Validator{St: rt.st, Cfg: cfg, Reg: rt.reg, Rules: rt.ruleSet},
 		Reports:   &reports.Service{St: rt.st, Cfg: cfg, Reg: rt.reg, Rules: rt.ruleSet, CA: pool},
+		RX:        &sipe.Service{St: rt.st, Cfg: cfg, Reg: rt.reg, Rules: rt.ruleSet},
 	})
 	ad := &admin.Admin{Cfg: cfg, St: rt.st, Reg: rt.reg, Faults: fe, Metrics: mx, Log: rt.log, RuleSet: rt.ruleSet, Matrix: matrix,
 		Card: newCardService(rt, fe), Operator: operator, Viewer: viewer, Version: version, Commit: rt.manifest.Commit}

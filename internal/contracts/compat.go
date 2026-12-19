@@ -64,6 +64,14 @@ func deliveredEntries(tested map[string]bool) []delivered {
 		{"SiuiWS", "sendReport", "RECA/CMS+ZIP+Base64", "wsdl/SiuiWS.wsdl", "SCHEMA (ImportRecoveryAmbReport.xsd, anexa 011)", st("RECA08"), "Numai recoveryAmbServices; reteta, nota medicala si boli cronice refuzate explicit; prefix RECA_", []string{"T27"}, []string{"D01", "D04", "D10"}},
 		{"SiuiWS", "getReportFeedback", "CLIN/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (Feedback_Clinic.xsd)", st("CLIN09"), "Feedback_Clinic.xsd: errors obligatoriu, AppID zecimal (D09)", []string{"T27"}, []string{"D02", "D09"}},
 		{"SiuiWS", "getReportFeedback", "RECA/zip", "wsdl/SiuiWS.wsdl", "SCHEMA (Feedback_RECA_RECS.xsd)", st("RECA09"), "state este sir de caractere in schema (true/false); dailyCure fara AppID, corelat dupa ordine", []string{"T27"}, []string{"D02", "D10"}},
+		// M6: SIPE. Local state machine allocated/prescribed/cancelled; no real drugs, no pharmacy-usable document.
+		{"SiuiWS", "generatePrescriptionSeries", "RX/series-zip", "wsdl/SiuiWS.wsdl", "SCHEMA+DOCUMENTED (ePrescriptionSeries.xsd, S1 cap. 5.21.1)", st("RX01"), "Alocare tranzactionala de intervale disjuncte pe furnizor/categorie/subunitate/mod; categoria MF; ZIP cu un singur XML (D12)", []string{"T28"}, []string{"D12"}},
+		{"SiuiWS", "getPrescriptionSeriesInfo", "RX/series-zip", "wsdl/SiuiWS.wsdl", "SCHEMA+DOCUMENTED (ePrescriptionSeries.xsd, S1 cap. 5.21.2)", st("RX02"), "Citire fara alocare; aceeasi forma ca la generare (D12)", []string{"T28"}, []string{"D12"}},
+		{"SiuiValidateWS", "validatePrescription", "RX/MF", "wsdl/SiuiValidateWS.wsdl", "SCHEMA (PhysicianPrescriptionsValidate*.xsd, S1 cap. 5.12.1)", st("RX03"), "Validare fara tranzitie definitiva; reportType MF; medicamente numai cu cod sintetic", []string{"T28"}, []string{"D05", "D13"}},
+		{"EPrescriptionWS", "processPrescribedPrescription", "RX/xml", "wsdl/EPrescriptionWS.wsdl", "SCHEMA (PhysicianDrugPERequest/Response.xsd, S1 cap. 5.18.1)", st("RX04"), "XML simplu (fara CMS/ZIP, D12); allocated→prescribed o singura data; atribute in afara listei permise refuzate explicit", []string{"T28"}, []string{"D12", "D13"}},
+		{"EPrescriptionWS", "getPrescribedPrescription", "RX/xml", "wsdl/EPrescriptionWS.wsdl", "SCHEMA (PhysicianDrugPEResponse.xsd, S1 cap. 5.20.1)", st("RX05"), "Numai farmacia sintetica careia reteta i-a fost partajata explicit; serie, numar, emitent si data verificate", []string{"T28"}, []string{"D13"}},
+		{"EPrescriptionWS", "cancelPrescribedPrescription", "RX/int", "wsdl/EPrescriptionWS.wsdl", "DOCUMENTED (S1 cap. 5.19.1: intreg 1 la succes)", st("RX06"), "Numai emitentul, numai din starea prescribed; repetarea si dispensed_fixture sunt refuzate cu cod local", []string{"T28"}, []string{"D13"}},
+		{"EPrescriptionWS", "getStatusForPrescriptions", "RX/xml", "wsdl/EPrescriptionWS.wsdl", "SCHEMA (getStatusForPrescriptionsResponse.xsd; PDF: ImportPrescriptionStatusResponse.xsd)", st("RX07"), "Numai rolul de farmacie; prescriptii partajate; statusCode local; lista goala = Fault (schema cere minim o prescriptie)", []string{"T28"}, []string{"D14"}},
 	}
 }
 
@@ -79,6 +87,9 @@ func BuildMatrix(w *WSDL, revision string, tested map[string]bool) []Entry {
 		if strings.Contains(d.variant, "CLIN") || strings.Contains(d.variant, "REC") {
 			ms = "M5"
 		}
+		if strings.HasPrefix(d.variant, "RX/") {
+			ms = "M6"
+		}
 		out = append(out, Entry{Service: d.svc, Operation: d.op, Variant: d.variant, SourcePath: d.wsdl, SourceRevision: revision, Evidence: d.evidence,
 			Status: d.status, Profile: prof, Tests: d.tests, Limitations: d.limits, Gaps: d.gaps, Milestone: ms})
 	}
@@ -89,11 +100,7 @@ func BuildMatrix(w *WSDL, revision string, tested map[string]bool) []Entry {
 			if have[s+"/"+op] {
 				continue
 			}
-			ms := "outside v1"
-			switch {
-			case s == "EPrescriptionWS" || op == "generatePrescriptionSeries" || op == "getPrescriptionSeriesInfo" || op == "validatePrescription":
-				ms = "M6"
-			}
+			ms := "outside v1" // the M6 targets are delivered entries above; the other WSDL operations stay unsupported
 			out = append(out, Entry{Service: s, Operation: op, Variant: "*", SourcePath: "wsdl/" + s + ".wsdl", SourceRevision: revision,
 				Evidence: "SCHEMA (existenta in WSDL)", Status: "unsupported", Profile: "local-v1,schema-strict", Tests: []string{"T24"},
 				Limitations: "Raspunde Fault Client SIM_UNSUPPORTED_OPERATION", Milestone: ms})

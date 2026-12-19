@@ -43,6 +43,7 @@ func usage() error {
   clock advance <secunde>
   jobs drain [--timeout 20s]
   report list [--file-name N]
+  rx list [--state S] [--provider P] | rx show <id> | rx series [--provider P] | rx share <id> <farmacie>
   reader list | reader show <id> | reader event <id> <tip> [--card ALIAS]
     tipuri: insert remove pin_ok pin_wrong disconnect connect block reset_card network_loss network_return`)
 }
@@ -190,6 +191,45 @@ func run(args []string) error {
 				body["card_alias"] = *cardAlias
 			}
 			return c.mutate("POST", "/api/v1/readers/"+url.PathEscape(rest[2])+"/events", body)
+		}
+		return usage()
+	case "rx":
+		if err := sub(2); err != nil {
+			return err
+		}
+		switch rest[1] {
+		case "list", "series":
+			fs := flag.NewFlagSet("rx", flag.ContinueOnError)
+			state := fs.String("state", "", "stare")
+			prov := fs.String("provider", "", "furnizor")
+			if err := fs.Parse(rest[2:]); err != nil {
+				return err
+			}
+			q := url.Values{}
+			if *state != "" {
+				q.Set("state", *state)
+			}
+			if *prov != "" {
+				q.Set("provider", *prov)
+			}
+			p := "/api/v1/prescriptions"
+			if rest[1] == "series" {
+				p = "/api/v1/rx/series"
+			}
+			if len(q) > 0 {
+				p += "?" + q.Encode()
+			}
+			return c.show("GET", p, nil, nil)
+		case "show":
+			if err := sub(3); err != nil {
+				return err
+			}
+			return c.show("GET", "/api/v1/prescriptions/"+url.PathEscape(rest[2]), nil, nil)
+		case "share":
+			if err := sub(4); err != nil {
+				return err
+			}
+			return c.mutate("POST", "/api/v1/prescriptions/"+url.PathEscape(rest[2])+"/share", map[string]any{"pharmacy": rest[3]})
 		}
 		return usage()
 	case "report":

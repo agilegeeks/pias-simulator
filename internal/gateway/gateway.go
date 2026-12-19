@@ -25,6 +25,7 @@ import (
 	"github.com/agilegeeks/pias-simulator/internal/metrics"
 	"github.com/agilegeeks/pias-simulator/internal/reports"
 	"github.com/agilegeeks/pias-simulator/internal/rules"
+	"github.com/agilegeeks/pias-simulator/internal/sipe"
 	"github.com/agilegeeks/pias-simulator/internal/soap"
 	"github.com/agilegeeks/pias-simulator/internal/store"
 	"github.com/agilegeeks/pias-simulator/internal/validation"
@@ -39,6 +40,7 @@ type Gateway struct {
 	Rules     func() *rules.Set
 	Validator *validation.Validator
 	Reports   *reports.Service
+	RX        *sipe.Service
 	Faults    *faults.Engine
 	Metrics   *metrics.Registry
 	Log       *slog.Logger
@@ -271,6 +273,10 @@ var opPerm = map[string]string{
 	"getInsured": "insured.read", "getInsuredByCID": "insured.read",
 	"getCatalogues": "catalogue.read", "getProviderInfo": "personalization.read", "getProviderInfoForPhysician": "personalization.read",
 	"validateEnlisted": "validate", "validateReport": "validate", "sendReport": "report.send", "getReportFeedback": "report.feedback",
+	// M6: SIPE. The prescriber and the pharmacy roles are disjoint permissions.
+	"generatePrescriptionSeries": "rx.series", "getPrescriptionSeriesInfo": "rx.series",
+	"validatePrescription": "rx.prescribe", "processPrescribedPrescription": "rx.prescribe", "cancelPrescribedPrescription": "rx.prescribe",
+	"getPrescribedPrescription": "rx.pharmacy", "getStatusForPrescriptions": "rx.pharmacy",
 }
 
 type callCtx struct {

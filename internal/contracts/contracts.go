@@ -139,6 +139,17 @@ func NewRegistry(contractsDir string, m *Manifest) (*Registry, error) {
 	add("SiuiValidateWS", "validateReport", "CLIN", "RQ_CLIN_SRV", "response", "validare/ClinicSpecialityServicesValidateResponse.xsd")
 	add("SiuiValidateWS", "validateReport", "RECA", "RQ_RECA_SRV", "request", "validare/RecoveryAmbulatoryServicesValidateRequest.xsd")
 	add("SiuiValidateWS", "validateReport", "RECA", "RQ_RECA_SRV", "response", "validare/RecoveryAmbulatoryServicesValidateResponse.xsd")
+	// M6: SIPE. The series export, the prevalidation (siui/2.0 namespace) and the PE documents
+	// (pel/1.0 namespace) are distinct routes: the same root names never collapse.
+	for _, op := range []string{"generatePrescriptionSeries", "getPrescriptionSeriesInfo"} {
+		add("SiuiWS", op, "", "", "response", "prescriere/ePrescriptionSeries.xsd")
+	}
+	add("SiuiValidateWS", "validatePrescription", "MF", "", "request", "validare/PhysicianPrescriptionsValidateRequest.xsd")
+	add("SiuiValidateWS", "validatePrescription", "MF", "", "response", "validare/PhysicianPrescriptionsValidateResponse.xsd")
+	add("EPrescriptionWS", "processPrescribedPrescription", "", "", "request", "prescriere/PhysicianDrugPERequest.xsd")
+	add("EPrescriptionWS", "processPrescribedPrescription", "", "", "response", "prescriere/PhysicianDrugPEResponse.xsd")
+	add("EPrescriptionWS", "getPrescribedPrescription", "", "", "response", "prescriere/PhysicianDrugPEResponse.xsd")
+	add("EPrescriptionWS", "getStatusForPrescriptions", "", "", "response", "prescriere/getStatusForPrescriptionsResponse.xsd")
 	files := map[string]bool{}
 	for _, f := range r.routes {
 		files[f] = true

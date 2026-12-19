@@ -5,11 +5,11 @@
 **SIMULATOR LOCAL · DATE SINTETICE** — simulator local pentru integrarea cu PIAS (medicina de familie), construit pentru testarea
 aplicatiei Asterion fara sisteme sau date reale. Nu acorda drepturi in PIAS si nu certifica interoperabilitatea cu CNAS.
 
-Livrat: **MVP MF (M0–M3)** — 9 operatii MF (asigurare, catalog, personalizare, prevalidare, raportare cu CMS+ZIP+Base64, feedback),
-worker cu lease/retry, date sintetice, API administrativ si CLI, defecte reproductibile, teste de acceptanta T01–T24 —
-si **M4 (Operare si CEAS)**: interfata operatorului (React + TypeScript, romana) si agent de card virtual (protocol local al proiectului,
-fara PIN real), teste T25–T26.
-Nelivrat: M5–M6 (CLIN/RECA, prescriptie) — vezi `docs/implementation-status.md`.
+Livrat: **M0–M6 complet** —
+**MVP MF (M0–M3)** (9 operatii MF, worker cu lease/retry, date sintetice, API administrativ/CLI, defecte reproductibile, T01–T24),
+**M4 (Operare si CEAS)** (UI operator React + TypeScript in romana, agent de card virtual pe protocol local fara PIN real, T25–T26),
+**M5 (CLIN / RECA)** (anexele 007/011, `REC` distinct de `RECA`, reguli LOC11–LOC12, T27) si
+**M6 (Prescriptie electronica / SIPE)** (serii de test, prevalidare, prescriere, anulare, consultare/stare pentru farmacie fictiva cu partajare explicita, reguli RX01–RX08, T28). Vezi `docs/implementation-status.md` pentru limite si rezultate.
 
 ```bash
 make init        # PKI si secrete sintetice locale (volum Docker + .local/pki)
@@ -21,7 +21,7 @@ make down
 ```
 
 Cerinta pe gazda: Docker cu Compose v2. Documentatie: [stare](docs/implementation-status.md) ·
-[diferente D01–D08](docs/compatibility-gaps.md) · [coduri locale](docs/local-codes.md) · [operare](docs/operations.md) ·
+[diferente D01–D14](docs/compatibility-gaps.md) · [coduri locale](docs/local-codes.md) · [operare](docs/operations.md) ·
 [API admin](api/admin.openapi.yaml) · [protocol card](api/card.openapi.yaml) · [specificatia](docs/PIAS-Simulator-Spec-v1.md).
 
 Sursele PIAS (WSDL/XSD/PDF) sunt fixate in `contracts/` cu SHA-256 (licenta MIT a sursei in `contracts/sources/LICENSE`).

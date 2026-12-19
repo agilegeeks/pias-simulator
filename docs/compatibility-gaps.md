@@ -1,4 +1,4 @@
-# Registru de diferente D01–D10
+# Registru de diferente D01–D14
 
 SIMULATOR LOCAL · DATE SINTETICE. Fiecare rand are decizia locala curenta, tipul probei si **un test care o exercita**
 (`tests/blackbox/test_discrepancies.py`, rulat de `make test-contract` / `make test-e2e`). Nimic de aici nu este o observatie
@@ -17,6 +17,9 @@ a serverului CNAS: sunt decizii locale fundamentate pe WSDL/XSD/manualul din man
 | D08 | `GetInsuredResponse.xsd` enumera stari dar nu are atribut/element pentru textul erorii | Se respecta XSD. Starea `-1` este injectabila; detaliile apar doar in jurnalul administrativ (`D08`) | `test_d08_state_minus_one_has_no_error_text_in_xml_but_detail_in_admin_log`; T06 | Semantica reala a `-1` |
 | D09 | Importul CLIN admite `AppID` sir, dar `Feedback_Clinic.xsd` il tipizeaza `xs:decimal` | Simulatorul cere `AppID` numeric (`SIM_APPID_NOT_DECIMAL`); dubluri in acelasi raport → `SIM_AMBIGUOUS_APPID`; feedback-ul ramane valid fata de XSD | `test_t27_*` (CLIN AppID) | Verificare cu mediul autorizat |
 | D10 | `REC` (nomenclatoare) si `RECA` (personalizare/raportare) sunt coduri distincte; feedback-ul RECA are `state` `xs:string`; `dailyCure` din import nu are `AppID` | `REC` doar in `getCatalogues`, `RECA` doar in `getProviderInfo`/`sendReport`/`getReportFeedback`, niciodata alias; `state` = `"true"`/`"false"`; `dailyCure` din feedback fara `AppID`, corelat dupa ordine (la prevalidare `dailyCure` are `AppID`) | `test_rec_is_distinct_from_reca_everywhere`, `internal/profile` | Verificare cu mediul autorizat |
+| D12 | S1 cap. 5.18–5.21: seriile folosesc pereche URL/dimensiune de ZIP, dar `processPrescribedPrescription` primeste `reportXml` fara sa impuna pachetul CMS+ZIP din `sendReport` | Seriile (`generatePrescriptionSeries`, `getPrescriptionSeriesInfo`) livreaza pereche URL/dimensiune pentru un ZIP cu un singur XML `ePrescriptionSeries.xsd`; `processPrescribedPrescription` primeste XML simplu `PhysicianDrugPERequest.xsd` (fara CMS/ZIP, nu mosteneste automat pachetul MF) | `test_t28_sipe.py` (serii, procesare) | Verificare forma reala `reportXml` SIPE |
+| D13 | Politica de agregare in prevalidarea retetei (`validatePrescription`), atributele admise in subsetul PE si tranzitiile locale de stare (`allocated`/`prescribed`/`cancelled`/`dispensed_fixture`) nu sunt fixate integral in XSD/S1 | Prevalidarea agregheaza starea medicamentelor (`1`/`0`/`2`) dar o eroare pe reteta forteaza `0` si nu modifica niciodata registrul; `processPrescribedPrescription` face `allocated→prescribed` o singura data si refuza atribute in afara listei permise (`SIM_UNSUPPORTED_SUBTYPE`); anularea admite doar emitentul din `prescribed`; farmacia citeste doar retete partajate explicit | `test_t28_sipe.py`, `internal/sipe` | Calibrare cu mediul autorizat SIPE |
+| D14 | `getStatusForPrescriptionsResponse.xsd` (numit `ImportPrescriptionStatusResponse.xsd` in PDF) declara `<prescriptions minOccurs="1">` si enumera 4 valori `statusCode` fara semantica lor | Lista goala de retete partajate in interval produce Fault explicit `SIM_RX_NO_RESULT` (9307), niciodata succes fals gol; `statusCode` local/provizoriu: `1` (`prescribed`, `true`), `3` (`dispensed_fixture`, `true`), `4` (`cancelled`, `false`) | `test_status_for_prescriptions_*`, `internal/sipe` | Valorile reale `statusCode` si comportamentul la lista goala |
 
 ## Alte decizii locale (nu sunt diferente de contract)
 
@@ -24,4 +27,4 @@ a serverului CNAS: sunt decizii locale fundamentate pe WSDL/XSD/manualul din man
   `SIM_UNSUPPORTED_SUBTYPE`; nu se elimina in tacere. Vezi `contracts/compatibility.yaml`.
 * Identitatea (furnizor, UIC, medic) provine din sesiune si din rutarea pe contract, nu din text liber; `providerCode` din
   exemple este UIC-ul sintetic de test.
-* Reguli locale `LOC01…LOC10`: sursa si proveniența fiecareia sunt in `rules/mf.yaml`; niciuna nu este marcata `OBSERVED`.
+* Reguli locale `LOC01…LOC12` si `RX01…RX08`: sursa si provenienta fiecareia sunt in `rules/mf.yaml`; niciuna nu este marcata `OBSERVED`. (D11 este nealocat.)
